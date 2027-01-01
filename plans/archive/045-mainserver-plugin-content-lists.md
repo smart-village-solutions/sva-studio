@@ -2,7 +2,7 @@
 
 # Plan 045 – Gemeinsamer Listen- und Berechtigungsvertrag für Mainserver-Inhalte
 
-Stand 26. Dezember 2026 · in Umsetzung · Folge zu [Plan 044](../044-content-list-visibility-and-mainserver-refresh.md) · [Ausgangsanlass #2516](https://github.com/smart-village-solutions/sva-studio/issues/2516#issuecomment-7670886365) · [Umsetzungsstand PR #2612](https://github.com/smart-village-solutions/sva-studio/pull/2612)
+Stand 26. Dezember 2026 · in Umsetzung · Folge zu [Plan 044](./044-content-list-visibility-and-mainserver-refresh.md) · [Ausgangsanlass #2516](https://github.com/smart-village-solutions/sva-studio/issues/2516#issuecomment-7670886365) · [Umsetzungsstand PR #2612](https://github.com/smart-village-solutions/sva-studio/pull/2612)
 
 ## Ziel und Ausgangslage
 
@@ -10,7 +10,7 @@ Redakteurinnen und Redakteure finden über jeden redaktionellen Einstieg die Mai
 
 Der Plan umfasst alle registrierten Mainserver-Inhaltstypen und ihre erreichbaren redaktionellen Zugriffe, einschließlich gemeinsamer und eigener Listen, Direktlinks, unterstützter Suchtreffer, Editor- und Schreibzugriffe sowie fachlicher Auswahl- und Nebenendpunkte. Der Abgleich erfolgt gegen die Typregistrierung des geprüften Stands und umfasst auch während der Umsetzung hinzukommende Typen. Bereits konforme Einstiege erhalten einen Nachweis. Die Lieferabschnitte richten sich nach gemeinsam genutzten Pfaden. Die Abnahme gilt für alle Typen. [Typregistrierung in PR #2612](https://github.com/smart-village-solutions/sva-studio/blob/864c908f9c7ff80165481b5b2f9804733f0ed6ee/apps/sva-studio-react/src/lib/mainserver-content-bindings.ts#L130-L220)
 
-Plan 045 übernimmt die bereits verfügbare Anzeige erster Seiten, vorläufiger Trefferzahlen und lesbarer Daten bei Abgleichfehlern. Der gemeinsame Berechtigungsnachweis umfasst die Übergänge zu Historie, Inhabertransfer und anderen unterstützten Aktionen. Plan 044 führt weiterhin die Umsetzung und den Rollout von Standort und Inhabertransfer. Für die übrigen Studio-Bereiche enthält Plan 045 einen Prüfauftrag mit dokumentierten Zuständigkeiten für die Folgemaßnahmen. [Plan 044](../044-content-list-visibility-and-mainserver-refresh.md#3-minutenlangen-mainserver-abgleich-bedienbar-machen)
+Plan 045 übernimmt die bereits verfügbare Anzeige erster Seiten, vorläufiger Trefferzahlen und lesbarer Daten bei Abgleichfehlern. Der gemeinsame Berechtigungsnachweis umfasst die Übergänge zu Historie, Inhabertransfer und anderen unterstützten Aktionen. Plan 044 führt weiterhin die Umsetzung und den Rollout von Standort und Inhabertransfer. Für die übrigen Studio-Bereiche enthält Plan 045 einen Prüfauftrag mit dokumentierten Zuständigkeiten für die Folgemaßnahmen. [Plan 044](./044-content-list-visibility-and-mainserver-refresh.md#3-minutenlangen-mainserver-abgleich-bedienbar-machen)
 
 Im Ausgangsstand in Bad Belzig dauerte ein Mainserver-Listenlauf mit neun Teilabfragen rund 27 Sekunden. Die Fachansicht fragte `/api/v1/mainserver/jobs` direkt ab und verwendete das allgemeine Browserzeitlimit von zehn Sekunden. Der damalige schlanke Projektionsadapter speicherte unter anderem Arbeitgeber, Anstellungsart und Ablaufdatum nicht in der Listenzeile. Nach einer Änderung entstand die Zeile über einen anderen Pfad. [Befund](https://github.com/smart-village-solutions/sva-studio/issues/2516#issuecomment-7670886365)
 

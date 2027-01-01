@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  createdAt,
   expectContentOverviewReady,
   expectCreateContentActionReady,
   expectEventOrPoiEditorReady,
@@ -76,6 +77,96 @@ test.describe('events and POI plugins', () => {
         direction: 'asc',
       });
     }
+  });
+
+  test('keeps a slow location refresh usable from acceptance to the final count', async ({
+    page,
+  }) => {
+    await gotoHomeAsAuthenticatedUser(page);
+    await page.clock.install();
+    const contentType = 'poi.point-of-interest';
+    let phase: 'idle' | 'hot' | 'reconciliation' | 'complete' = 'idle';
+    let requests = 0;
+    let acceptRefresh: (() => void) | undefined;
+    const acceptance = new Promise<void>((resolve) => {
+      acceptRefresh = resolve;
+    });
+    await page.route('**/api/v1/iam/contents/refresh', async (route) => {
+      requests++;
+      if (requests === 1) {
+        await acceptance;
+        phase = 'hot';
+      }
+      await route.fulfill({
+        json: { data: { status: requests === 1 ? 'accepted' : 'already_running', syncStates: [] } },
+      });
+    });
+    await page.route(/\/api\/v1\/iam\/contents\?/, async (route) => {
+      const running = phase === 'hot' || phase === 'reconciliation';
+      const count = phase === 'complete' ? 2 : phase === 'reconciliation' ? 1 : 0;
+      const data = Array.from({ length: count }, (_, i) => ({
+        id: 'poi-' + i,
+        contentType,
+        title: 'Prüfort ' + i,
+        status: 'published',
+        createdAt,
+        updatedAt: createdAt,
+      }));
+      await route.fulfill({
+        json: {
+          data,
+          pagination: { page: 1, pageSize: 25, total: count },
+          metadata: {
+            availableCount: count,
+            isTotalFinal: !running,
+            ...(!running && { totalCount: count }),
+            hasRunningMainserverSync: running,
+            hasBlockingSyncGap: phase === 'hot',
+            hasStaleMainserverContent: running,
+            mainserverSyncStates: [
+              {
+                contentType,
+                hasSnapshot: phase !== 'hot',
+                isSyncRunning: running,
+                isStale: running,
+                ...(running && { refreshPhase: phase }),
+              },
+            ],
+          },
+        },
+      });
+    });
+    await navigateClientSide(page, '/admin/content?type=' + contentType);
+    const refresh = page.getByRole('button', { name: 'Aktualisieren', exact: true });
+    await expect(page.getByText('Noch keine Inhalte vorhanden')).toBeVisible();
+    try {
+      await refresh.dblclick();
+      await expect(page.getByRole('button', { name: 'Synchronisiert ...' })).toBeDisabled();
+      await expect.poll(() => requests).toBe(1);
+    } finally {
+      acceptRefresh?.();
+    }
+    const loading = page.getByText('Inhalte werden geladen ...', { exact: true });
+    await expect(loading).toBeVisible();
+    await expect(page.getByText(/im Hintergrund synchronisiert/)).toBeVisible();
+    await page.clock.fastForward(300_000);
+    await expect(loading).toBeVisible();
+    await expect(page.getByText('Noch keine Inhalte vorhanden')).toHaveCount(0);
+    phase = 'reconciliation';
+    await page.clock.fastForward(16_000);
+    await expect(page.getByText(/Die neuesten Inhalte wurden geladen/)).toBeVisible();
+    const first = page.getByRole('link', { name: /Prüfort 0/ });
+    await refresh.click();
+    await expect.poll(() => requests).toBe(2);
+    await expect(refresh).toBeEnabled();
+    await first.focus();
+    await expect(page.getByText(/Lokal verfügbare Inhalte/)).toBeVisible();
+    phase = 'complete';
+    await page.clock.fastForward(16_000);
+    await expect(page.getByRole('link', { name: /Prüfort 1/ })).toBeVisible();
+    await expect(page.getByText(/1–2 von 2 Inhalten/)).toBeVisible();
+    await expect(first).toBeFocused();
+    expect(requests).toBe(2);
   });
 
   test('supports POI CRUD including delete', async ({ page }) => {

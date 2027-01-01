@@ -5,6 +5,8 @@ nach GitHub Issues übertragene (`ÜBERTRAGEN`) Planrunden. Der
 [Planindex](../README.md) verweist auf die laufende Arbeit. Die Plan-IDs bleiben dauerhaft stabil und
 werden nicht neu vergeben.
 
+[Plan 044](./044-content-list-visibility-and-mainserver-refresh.md) · **ÜBERTRAGEN** · Sichtbarkeit von Inhalten und Mainserver-Abgleich. Offene Abnahme und Dev-Befunde siehe [#2670](https://github.com/smart-village-solutions/sva-studio/issues/2670), [#2671](https://github.com/smart-village-solutions/sva-studio/issues/2671), [#2672](https://github.com/smart-village-solutions/sva-studio/issues/2672) und [#2673](https://github.com/smart-village-solutions/sva-studio/issues/2673).
+
 Die [erste Fassung von Plan 045](./045-mainserver-plugin-content-lists.md) dokumentiert den Arbeitsstand zu PR #2612. Die [Fortschreibung](../045-mainserver-plugin-content-lists.md) führt dieselbe Plan-ID weiter.
 
 ## Plugin-Einstieg und Auslieferungsprüfung

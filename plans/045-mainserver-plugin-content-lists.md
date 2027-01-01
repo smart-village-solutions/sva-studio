@@ -4,7 +4,7 @@
 
 Redakteure sollen denselben Inhalt über Übersicht, Fachliste, Direktlink und unterstützte Suchtreffer im selben Berechtigungskontext öffnen können. Während eines langsamen Abgleichs sollen sie verfügbare Daten weiter filtern und bearbeiten können. Jede Schreibaktion erfordert ihr eigenes Recht.
 
-[Plan 044](./044-content-list-visibility-and-mainserver-refresh.md) führt die dort beschriebenen Korrekturen am Standort, der Listenbedienung und der Inhaberübertragung weiter. Plan 045 prüft die gemeinsamen Regeln für alle Typen und die Übergänge zu diesen Funktionen. Die [Entscheidung ADR-052](../docs/adr/ADR-052-create-policy-read-scope-und-bestandsprincipal.md) trennt Autorenregel, Leserecht und bestätigte Identität für Bestandsänderungen.
+[Plan 044](./archive/044-content-list-visibility-and-mainserver-refresh.md) dokumentiert die Korrekturen an Standorten, Listenbedienung und Inhaberübertragung sowie die zuständigen Issues für die noch offenen Prüfungen. Plan 045 prüft die gemeinsamen Regeln für alle Typen und die Übergänge zu diesen Funktionen. Die [Entscheidung ADR-052](../docs/adr/ADR-052-create-policy-read-scope-und-bestandsprincipal.md) trennt Autorenregel, Leserecht und bestätigte Identität für Bestandsänderungen.
 
 **Nächster Schritt.** Nach Auslieferung der lokalen Projektkorrektur den Vergleich in Teststadt wiederholen. Je Projekt muss in beiden Listen genau eine Zeile zum selben Editor führen. Inhaber, aktive Quelle und erlaubte Aktionen mit dem Detail vergleichen. Danach den unterbrochenen Jobs-Nachlauf prüfen.
 

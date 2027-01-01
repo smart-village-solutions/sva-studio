@@ -12,8 +12,27 @@ import {
   getProjectionTestState,
 } from './iam-content-list-projection.test-fixture.js';
 import { dispatchAggregatedContentListRequest } from './iam-content-list-api.server.js';
+import * as syncStateRepository from './iam-content-list-projection-repository-sync-state.server.js';
 
 const state = getProjectionTestState();
+
+const allowTransferSelection = (resourceType: 'news' | 'surveys') => {
+  state.resolveEffectivePermissions.mockResolvedValue({
+    ok: true,
+    permissions: [
+      { action: resourceType + '.read', resourceType, accessScope: 'all' },
+      { action: 'content.transferOwnership', resourceType: 'content' },
+    ],
+  });
+};
+
+const requestRefresh = (visibleTypes = ['news.article']) =>
+  dispatchAggregatedContentListRequest(
+    new Request('https://studio.test/api/v1/iam/contents/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ visibleTypes, force: true }),
+    })
+  );
 
 describe('content projection reconciliation paging', () => {
   registerProjectionFixture('shadow');
@@ -338,16 +357,7 @@ describe('content projection reconciliation paging', () => {
     process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED = 'true';
     process.env.SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED = 'true';
     process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
-    const requestRefresh = () =>
-      dispatchAggregatedContentListRequest(
-        new Request('https://studio.test/api/v1/iam/contents/refresh', {
-          method: 'POST',
-          body: JSON.stringify({
-            visibleTypes: ['news.article', 'poi.point-of-interest'],
-            force: true,
-          }),
-        })
-      );
+    const types = ['news.article', 'poi.point-of-interest'];
     const requestNews = () =>
       dispatchAggregatedContentListRequest(
         new Request('https://studio.test/api/v1/iam/contents?type=news.article')
@@ -401,7 +411,7 @@ describe('content projection reconciliation paging', () => {
           })
       );
 
-    const response = await requestRefresh();
+    const response = await requestRefresh(types);
     expect(response?.status).toBe(200);
     await expect(response?.json()).resolves.toMatchObject({ data: { status: 'accepted' } });
     expect(fixture.projectionRows).toEqual([]);
@@ -414,7 +424,11 @@ describe('content projection reconciliation paging', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(new Date(Date.now() + 5 * 60_000));
-      const repeatedResponse = await requestRefresh();
+      const [repeatedResponse, parallelList] = await Promise.all([requestRefresh(types), requestNews()]);
+      await expect(parallelList?.json()).resolves.toMatchObject({
+        data: [],
+        metadata: { isTotalFinal: false, hasRunningMainserverSync: true },
+      });
       await expect(repeatedResponse?.json()).resolves.toMatchObject({
         data: { status: 'already_running' },
       });
@@ -450,6 +464,56 @@ describe('content projection reconciliation paging', () => {
       data: [{ id: 'news-hot-1' }],
       metadata: { isTotalFinal: true, totalCount: 1 },
     });
+  });
+
+  it('holds the rollback POST until the last page is persisted', async () => {
+    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+    process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED = 'false';
+    let releaseLastPage: (() => void) | undefined;
+    const lastPage = new Promise<void>((resolve) => {
+      releaseLastPage = resolve;
+    });
+    state.listSvaMainserverProjection.mockImplementation(async ({ page }: { page: number }) => {
+      if (page === 2) await lastPage;
+      return {
+        data: [],
+        skippedInvalidCount: 0,
+        pagination: { page, pageSize: 100, hasNextPage: page === 1 },
+      };
+    });
+    const settled = vi.fn();
+    const response = requestRefresh().then((result) => {
+      settled();
+      return result;
+    });
+    try {
+      await vi.waitFor(() => expect(state.listSvaMainserverProjection).toHaveBeenCalledTimes(2));
+      expect(settled).not.toHaveBeenCalled();
+    } finally {
+      releaseLastPage?.();
+    }
+    await expect((await response)?.json()).resolves.toMatchObject({
+      data: { status: 'completed', syncStates: [{ isTotalFinal: true, isSyncRunning: false }] },
+    });
+  });
+
+  it('refuses a failed run registration before contacting the source', async () => {
+    process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+    process.env.SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED = 'true';
+    const register = vi
+      .spyOn(syncStateRepository, 'markProjectionSyncStarted')
+      .mockRejectedValueOnce(new Error('registration unavailable'));
+    try {
+      const response = await requestRefresh();
+      expect(response?.status).toBe(503);
+      expect(state.loggerError).toHaveBeenCalledWith(
+        'mainserver_projection_registration_failed',
+        expect.anything()
+      );
+      expect(state.listSvaMainserverProjection).not.toHaveBeenCalled();
+    } finally {
+      register.mockRestore();
+    }
   });
 
   it('restarts an accepted, interrupted refresh and discards a late page from the previous run', async () => {
@@ -794,8 +858,10 @@ describe('content projection reconciliation paging', () => {
     }
   );
 
-  it('does not delete an existing projection when a slim upstream page skipped records', async () => {
+  it('keeps prior rows, counts skipped rows across pages and blocks selection after a partial sync', async () => {
     process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+    process.env.SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED = 'true';
+    allowTransferSelection('news');
     fixture.projectionRows = [
       mapInsertedProjectionRow({
         id: 'news-legacy-1',
@@ -832,17 +898,52 @@ describe('content projection reconciliation paging', () => {
         source_entity_id: 'news-legacy-1',
       }),
     ];
-    state.listSvaMainserverProjection.mockResolvedValue({
+    state.listSvaMainserverProjection.mockResolvedValueOnce({
       data: [],
       skippedInvalidCount: 1,
       pagination: { page: 1, pageSize: 100, hasNextPage: false },
     });
+    const refresh = () =>
+      refreshProjectedContents(ctx, { visibleTypes: ['news.article'], force: true });
+    await refresh();
+    expect(fixture.projectionRows.map((row) => row.source_entity_id)).toEqual(['news-legacy-1']);
 
-    await refreshProjectedContents(ctx, { visibleTypes: ['news.article'], force: true });
+    state.listSvaMainserverProjection.mockClear();
+    state.listSvaMainserverProjection.mockImplementation(async ({ page }: { page: number }) => ({
+      data:
+        page === 2
+          ? []
+          : [
+              {
+                id: 'news-page-' + page,
+                contentType: 'news.article',
+                title: 'Seite ' + page,
+                createdAt: '2026-06-20T10:00:00.000Z',
+                updatedAt: '2026-06-21T10:00:00.000Z',
+              },
+            ],
+      skippedInvalidCount: [0, 2, 1][page - 1],
+      pagination: { page, pageSize: 100, hasNextPage: page < 3 },
+    }));
 
-    expect(fixture.projectionRows).toEqual([
-      expect.objectContaining({ source_entity_id: 'news-legacy-1' }),
+    await refresh();
+
+    const query = { type: 'news.article', page: 1, pageSize: 25, sortDirection: 'asc' } as const;
+    const result = await (await listProjectedContents(ctx, query)).json();
+    expect(result.data.map((item: { id: string }) => item.id).sort()).toEqual([
+      'news-legacy-1',
+      'news-page-1',
+      'news-page-3',
     ]);
+    expect(result.metadata).toMatchObject({
+      availableCount: 3,
+      isTotalFinal: false,
+      hasRunningMainserverSync: false,
+      mainserverSyncStates: [{ skippedInvalidCount: 3, lastErrorCode: 'projection_invalid_rows' }],
+    });
+    expect(result.metadata).not.toHaveProperty('totalCount');
+    expect((await listProjectedContents(ctx, query, 'all')).status).toBe(409);
+    expect(state.listSvaMainserverProjection).toHaveBeenCalledTimes(3);
   });
 
   it('continues slim GenericItem projection pages from the returned upstream scan offset', async () => {
@@ -897,6 +998,7 @@ describe('content projection reconciliation paging', () => {
 
   it('continues slim projection beyond page 50 and maps the last point', async () => {
     process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+    allowTransferSelection('news');
     state.listSvaMainserverProjection.mockImplementation(
       async ({ page, pageSize }: { page: number; pageSize: number }) => ({
         data: Array.from({ length: page === 51 ? 1 : pageSize }, (_, i) => ({
@@ -920,6 +1022,11 @@ describe('content projection reconciliation paging', () => {
       {}
     );
     expect(await result.json()).toMatchObject({ matching: 5001, extent: [13, 1, 13, 51] });
+    const query = { type: 'news.article', page: 1, pageSize: 25, sortDirection: 'asc' } as const;
+    await expect((await listProjectedContents(ctx, query)).json()).resolves.toMatchObject({
+      metadata: { isTotalFinal: true, totalCount: 5_001, selectionLimit: 5_000 },
+    });
+    expect((await listProjectedContents(ctx, query, 'all')).status).toBe(409);
   });
   it('stops repeated slim pages without declaring a complete snapshot', async () => {
     process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
@@ -947,6 +1054,8 @@ describe('content projection reconciliation paging', () => {
     'distinguishes a complete survey response from cutoff at %i rows',
     async (size) => {
       process.env.SVA_CONTENT_PROJECTION_ADAPTER_MODE = 'slim';
+      process.env.SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED = 'true';
+      allowTransferSelection('surveys');
       const data = Array.from({ length: size }, (_, index) => ({
         id: `survey-${index}`,
         contentType: 'surveys.survey',
@@ -954,15 +1063,44 @@ describe('content projection reconciliation paging', () => {
         createdAt: '2026-06-20T10:00:00.000Z',
         updatedAt: '2026-06-21T10:00:00.000Z',
       }));
-      state.listSvaMainserverProjection.mockResolvedValue({
-        data,
-        skippedInvalidCount: 0,
-        pagination: { page: 1, pageSize: size, hasNextPage: false },
-      });
+      state.listSvaMainserverProjection
+        .mockResolvedValueOnce({
+          data: [{ ...data[0], id: 'survey-previous' }],
+          skippedInvalidCount: 0,
+          pagination: { page: 1, pageSize: 1, hasNextPage: false },
+        })
+        .mockResolvedValue({
+          data,
+          skippedInvalidCount: 0,
+          pagination: { page: 1, pageSize: size, hasNextPage: false },
+        });
 
-      await refreshProjectedContents(ctx, { visibleTypes: ['surveys.survey'], force: true });
+      const refresh = () =>
+        refreshProjectedContents(ctx, { visibleTypes: ['surveys.survey'], force: true });
+      await refresh();
+      expect(fixture.projectionRows.map((row) => row.source_entity_id)).toEqual([
+        'survey-previous',
+      ]);
+      await refresh();
 
-      expect(fixture.projectionRows).toHaveLength(5_000);
+      expect(fixture.projectionRows).toHaveLength(size);
+      expect(fixture.projectionRows.some((row) => row.source_entity_id === 'survey-previous')).toBe(
+        size === 5_001
+      );
+      expect(fixture.projectionRows.some((row) => row.source_entity_id === 'survey-5000')).toBe(
+        false
+      );
+      const query = {
+        type: 'surveys.survey',
+        page: 1,
+        pageSize: 25,
+        sortDirection: 'asc',
+      } as const;
+      const { metadata } = await (await listProjectedContents(ctx, query)).json();
+      expect(metadata.isTotalFinal).toBe(size === 5_000);
+      expect(metadata.totalCount).toBe(size === 5_000 ? 5_000 : undefined);
+      expect(metadata.availableCount).toBe(size);
+      expect((await listProjectedContents(ctx, query, 'all')).status).toBe(409);
       expect([...fixture.syncStates.values()]).toContainEqual(
         expect.objectContaining({
           is_total_final: size === 5_000,
@@ -1061,6 +1199,19 @@ describe('content projection reconciliation paging', () => {
           sync_error_code: 'network_error',
           run_id: started?.[1].refresh_run_id,
         },
+      },
+    });
+    process.env.SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED = 'true';
+    const partialResponse = await dispatchAggregatedContentListRequest(
+      new Request('https://studio.test/api/v1/iam/contents?type=news.article')
+    );
+    expect(partialResponse?.status).toBe(200);
+    await expect(partialResponse?.json()).resolves.toMatchObject({
+      data: [{ id: 'news-page-1' }],
+      metadata: {
+        isTotalFinal: false,
+        hasRunningMainserverSync: false,
+        mainserverSyncStates: [{ hasSnapshot: true, lastErrorCode: 'network_error' }],
       },
     });
   });

@@ -101,18 +101,22 @@ const isWithinDirectory = (parentDirectory: string, filePath: string): boolean =
 
 const stripKnownOptionalJsxDevReferences = (sourceText: string): string => {
   const regionStartPattern =
-    /^\/\/#region .*\/node_modules\/hast-util-to-jsx-runtime\/lib\/index\.js\r?$/mu;
+    /^\/\/(#region)? [^\r\n]*\/node_modules\/hast-util-to-jsx-runtime\/lib\/index\.js\r?$/mu;
   const regionStartMatch = regionStartPattern.exec(sourceText);
   if (!regionStartMatch) {
     return sourceText;
   }
 
-  const regionEndIndex = sourceText.indexOf('//#endregion', regionStartMatch.index);
-  if (regionEndIndex < 0) {
+  // Vite also emits plain module path comments, without a closing region marker.
+  const bodyStart = regionStartMatch.index + regionStartMatch[0].length;
+  const boundary = sourceText.slice(bodyStart).search(/^\/\/(?:#(?:end)?region\b| )/mu);
+  if (
+    regionStartMatch[1] &&
+    (boundary < 0 || !sourceText.startsWith('//#endregion', bodyStart + boundary))
+  ) {
     return sourceText;
   }
-
-  const regionEndOffset = regionEndIndex + '//#endregion'.length;
+  const regionEndOffset = boundary < 0 ? sourceText.length : bodyStart + boundary;
   const helperRegion = sourceText.slice(regionStartMatch.index, regionEndOffset);
   const knownOptionalReferencePatterns = [
     /^\s*if \(typeof options\.jsxDEV !== "function"\) throw new TypeError\("Expected `jsxDEV` in options when `development: true`"\);\s*$/u,

@@ -900,6 +900,27 @@ test('runtime artifact checks avoid stale images and dev JSX false positives', (
   );
 });
 
+test('production JSX guard limits plain Vite module comments to the optional helper', { timeout: 15_000 }, () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'runtime-guard-'));
+  const server = resolve(root, '.output/server');
+  const entry = resolve(server, 'index.mjs');
+  const guard = resolve(testDirectory, '../../../scripts/ci/check-production-jsx-runtime.ts');
+  const check = () => execFileSync('node', ['--import', 'tsx', guard, root]);
+  const marker = '// ../../node_modules/.pnpm/hast-util-to-jsx-runtime@2.3.6/node_modules/hast-util-to-jsx-runtime/lib/index.js\n';
+  const helper = 'function developmentCreate(filePath, jsxDEV) {\n  return jsxDEV(type, props, key, isStaticChildren, {\n  });\n}\n';
+  try {
+    mkdirSync(server, { recursive: true });
+    writeFileSync(entry, marker + helper);
+    check();
+    writeFileSync(entry, marker + helper + 'jsxDEV(type, props);\n');
+    expect(check).toThrowError(/Command failed/);
+    writeFileSync(entry, marker + '// ../../src/other.js\n' + helper);
+    expect(check).toThrowError(/Command failed/);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
 test(
   'portable docker runtime guard follows reachable modules and excludes known compiler references',
   { timeout: 30_000 },

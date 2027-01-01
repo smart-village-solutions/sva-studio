@@ -9,7 +9,6 @@ Die Implementierung ist in `main`. Die fachliche Abnahme bleibt teilweise offen.
 | [#2670 · Bearbeitungsrechte im Editor](https://github.com/smart-village-solutions/sva-studio/issues/2670) | „Nur lesen“ in der Liste, aber bedienbare Felder und ein widersprüchlicher Bearbeitungshinweis im Editor. Die Anzeige nach Rollen- oder Inhaberwechsel und die serverseitige Ablehnung veralteter Aktionen prüfen. |
 | [#2671 · Sichtbarkeit und Wiederanlauf](https://github.com/smart-village-solutions/sva-studio/issues/2671) | Den positiven Suchfall mit indexiertem Ort sowie den zurückgestellten Transfer mit konkurrierender alter Seite, Wiederholung und neuerem Transfer durchgängig prüfen. |
 | [#2672 · Fehlgeschlagener Ortsabgleich](https://github.com/smart-village-solutions/sva-studio/issues/2672) | Den Fehler beim erneuten Abgleich auf Dev über die Laufreferenz eingrenzen und die Aktualisierung mit beiden Leserechten wiederholen. |
-| [#2673 · Mehrminütiger Staging-Lauf](https://github.com/smart-village-solutions/sva-studio/issues/2673) | Einen ausreichend langen Lauf mit getrennten Zeiten für Annahme, erste sichtbare neue Seite und Abschluss sowie dem Abschlussgrund je Typ nachweisen. |
 
 ### Browserabnahme am 1. Januar 2027
 
@@ -24,7 +23,7 @@ Die Implementierung ist in `main`. Die fachliche Abnahme bleibt teilweise offen.
 
 Bereits geöffnete Ansichten von B03 und B06 zeigten zunächst den alten Stand. Es gab keinen Schreibversuch nach dem Rechteverlust. Beide Profile meldeten zeitweise Fehler beim Abgleich. B01 sah eine nicht eingerichtete Studio-Suche, den vier anderen Profilen fehlte `search.read`. Daraus lässt sich keine Aussage über die Sichtbarkeit eines indexierten Treffers ableiten.
 
-**Staging-Sandbox.** Bei 91 Treffern und 13 Typen blieb die erste Seite während des manuellen Abgleichs sichtbar. Der Browser beobachtete die Annahme nach 348 ms, erste gespeicherte Seiten für neun Typen nach 2.718 ms und den endgültigen Stand nach 5.817 ms. Die [Messung](https://github.com/smart-village-solutions/sva-studio/issues/2673) belegt einen kurzen Lauf. Ein mehrminütiger Lauf und die genaue Zeit bis zur ersten neuen sichtbaren Seite stehen aus.
+**Staging-Sandbox.** Bei 91 Treffern und 13 Typen blieb die erste Seite während des manuellen Abgleichs sichtbar. Der Browser beobachtete die Annahme nach 348 ms, erste gespeicherte Seiten für neun Typen nach 2.718 ms und den endgültigen Stand nach 5.817 ms. Die [Messung](https://github.com/smart-village-solutions/sva-studio/issues/2673) belegt einen kurzen Lauf. Zusammen mit der lokalen Fünf-Minuten-Simulation genügt sie für OpenSpec 3.5. Das Verhalten unter realer mehrminütiger Last und der genaue Zeitpunkt der ersten neu sichtbaren Zeile bleiben ungeprüft.
 
 ## Ursprünglicher Auftrag und Prüfkriterien
 
@@ -78,7 +77,7 @@ Dieser Abschnitt ist unabhängig von Abschnitt 1 lieferbar.
 3. Für genau 5.000 gültige Umfragen mit bestätigtem Quellenende einen vollständigen Listenstand erwarten. Bei 5.001 Umfragen in einer einzigen Antwort endet der Lauf als unvollständig. Eine zuvor gespeicherte ID jenseits der Grenze bleibt erhalten. Bei paginierten Slim-Quellen mit weiterer Seite nach Eintrag 5.000 bis zum bestätigten Ende weiterlesen. Bei wiederholter Seite ohne Fortschritt abbrechen und den Bestand erhalten. Die bestehende Sperre für „Alle Treffer auswählen“ gilt bei beiden Anzahlen, auch bei vollständigen 5.000 (`selection=all` liefert HTTP 409). [Vertrag zur Gesamtauswahl](../../docs/reference/content-ownership-transfer.md#L41)
 4. Eine vollständig verworfene Zwischenseite mit weiterer Rohseite und eine letzte Seite mit gültigen und ungültigen Datensätzen prüfen. Die gültigen Zeilen werden lesbar. Sobald die Quelle erschöpft ist, endet der Lauf mit der Anzahl übersprungener Zeilen als unvollständig. Vorhandene IDs bleiben erhalten, die Gesamtauswahl bleibt gesperrt und der nächste Listenabruf startet keinen sofortigen identischen Versuch. Bei Seitenverschiebungen durch parallele Änderungen zuerst die Reproduktion absichern.
 
-Auf Staging im Browser einen tatsächlichen mehrminütigen Verlauf prüfen. Antwortzeit des Refreshs, Zeit bis zur ersten sichtbaren Seite und Zeit bis zum vollständigen Abgleich separat messen. Ein Fortschrittsprozentsatz setzt eine belastbare Gesamtzahl voraus.
+Die ursprünglich vorgesehene Mindestdauer auf Staging entfällt gemäß [#2673](https://github.com/smart-village-solutions/sva-studio/issues/2673). Bei einem mehrminütigen Lauf im Betrieb Annahme, erste neu sichtbare Seite und Abschluss separat erfassen. Ein Fortschrittsprozentsatz setzt eine belastbare Gesamtzahl voraus.
 
 ## 4. Inhaberübertragung mit einem dritten Konto absichern
 
@@ -123,4 +122,4 @@ Am 13. Dezember 2026 war ein Teststandort in der Staging-Sandbox für das angeme
 - `pnpm nx run auth-runtime:test:unit --testFiles=src/iam-contents/mainserver-mutation-projection-reconciliation.test.ts`
 - `pnpm nx run plugin-waste-management:test:unit --testFiles=waste-management.loaders.test.tsx --testFiles=waste-management.master-data-locations-workspace.paged.test.tsx`
 
-Zur Staging-Abnahme die Anzahl verfügbarer und übersprungener Zeilen, Abgleichdauer, Abschlussgrund und erkannte Begrenzung je Inhaltstyp über die vorhandene Telemetrie prüfen. Auslieferung nach dem [Studio-Rollout-Prozess](../../docs/guides/studio-rollout-process.md).
+Bei einem längeren Betriebslauf die Anzahl verfügbarer und übersprungener Zeilen, Abgleichdauer, Abschlussgrund und erkannte Begrenzung je Inhaltstyp über die vorhandene Telemetrie prüfen. Auslieferung nach dem [Studio-Rollout-Prozess](../../docs/guides/studio-rollout-process.md).

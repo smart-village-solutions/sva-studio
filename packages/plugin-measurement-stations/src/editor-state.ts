@@ -45,7 +45,7 @@ function useForm(initial: Station | undefined, initialTab: string) {
   const saving = React.useRef(false);
   const feedback = useStudioSaveFeedback();
   const savedFields = draft(record);
-  const dirty = fields.some((f) => form[f] !== savedFields[f]);
+  const dirty = Boolean(retryMedia) || fields.some((f) => form[f] !== savedFields[f]);
   const reset = () => {
     setPending(undefined);
     setForm(draft(record));
@@ -192,7 +192,7 @@ function saveAction(formState: Form, { open, writable, refreshing, setRefreshing
       );
       setRecord(saved);
       setForm(draft(saved));
-      guard.acknowledgeSaved(revision);
+      if (result.status === 'complete') guard.acknowledgeSaved(revision);
       feedback.markSaved(op);
       if (!record && pending) {
         setRefreshing(true);
@@ -236,7 +236,9 @@ export function useStationEditor({ initial, initialTab = 'general', reload, noti
       form.saving.current = true;
       access.setRefreshing(true);
       try {
+        const revision = form.guard.captureRevision();
         await form.retryMedia();
+        form.guard.acknowledgeSaved(revision);
         form.setFailed('');
         form.setRetryMedia(undefined);
         if (!initial && form.record) await openSaved(form, form.record);

@@ -1,4 +1,5 @@
 import React from 'react';
+import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { pluginViewBindings } from '../src/index.js';
@@ -423,7 +424,20 @@ it('shows station health and retains the type when filtering and paging', () => 
 it('keeps the marker, manual coordinates, media and private details in the draft until save', async () => {
   serve();
   mocks.access.permissionActions.push('media.read', 'media.reference.manage');
-  render(<Detail />);
+  const guards = new Set<() => boolean>();
+  const shouldWarn = () => Array.from(guards).some((check) => check());
+  render(
+    <StudioEditorLeaveGuardProvider
+      register={(check) => {
+        guards.add(check);
+        return () => {
+          guards.delete(check);
+        };
+      }}
+    >
+      <Detail />
+    </StudioEditorLeaveGuardProvider>
+  );
   await screen.findByText('Park');
   await waitFor(() => expect(mocks.options).toBeTruthy());
   change('latitude', '91');
@@ -440,6 +454,7 @@ it('keeps the marker, manual coordinates, media and private details in the draft
   change('usage', 'AG');
   change('vegetation', 'Salat');
   change('guidance', 'Demo');
+  expect(shouldWarn()).toBe(true);
   const sync = vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValueOnce(new Response('{}', { status: 503 }))
@@ -472,6 +487,7 @@ it('keeps the marker, manual coordinates, media and private details in the draft
     expect(mocks.request.mock.calls.some(([r]) => r.init.method === 'PATCH')).toBe(true)
   );
   await screen.findByText('referencePending');
+  expect(shouldWarn()).toBe(true);
   expect(JSON.parse(String(sync.mock.calls[0][1]?.body))).toMatchObject({
     targetType: station.contentType,
     targetId: station.id,
@@ -484,6 +500,7 @@ it('keeps the marker, manual coordinates, media and private details in the draft
   });
   await waitFor(() => expect(screen.queryByText('referencePending')).toBeNull());
   expect(sync).toHaveBeenCalledTimes(2);
+  expect(shouldWarn()).toBe(false);
   expect(screen.getByDisplayValue('S1').matches(':disabled')).toBe(false);
   expect(mocks.request.mock.calls.filter(([r]) => r.init.method === 'PATCH')).toHaveLength(1);
   const patch = mocks.request.mock.calls.find(([r]) => r.init.method === 'PATCH')?.[0];

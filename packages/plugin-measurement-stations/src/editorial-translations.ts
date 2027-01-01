@@ -1,8 +1,7 @@
 export const deMedia = {
   messages: {
     mediaPickerTitle: 'Medium hinzufügen',
-    mediaPickerDescription:
-      'Wählen Sie ein öffentliches Bild aus der Mediathek.',
+    mediaPickerDescription: 'Wählen Sie ein öffentliches Bild aus der Mediathek.',
     mediaPickerLibraryAction: 'Medium aus der Bibliothek hinzufügen',
     mediaPickerLinkAction: 'Medium per Link hinzufügen',
     mediaPickerReviewMode: 'Prüfen',
@@ -176,6 +175,7 @@ export const deEditorial = {
   vegetation: 'Vegetation',
   guidance: 'Hinweis zu den Messwerten',
   photo: 'Standortbild',
+  invalidAlt: 'Geben Sie einen Alternativtext mit 1 bis 180 Zeichen ein.',
   photoHint:
     'Wählen Sie ein öffentliches Bild aus der Mediathek. Der Alternativtext ist erforderlich (maximal 180 Zeichen).',
   photoAlt: 'Alternativtext zum Bild',
@@ -216,6 +216,7 @@ export const enEditorial: typeof deEditorial = {
   vegetation: 'Vegetation',
   guidance: 'How to read the measurements',
   photo: 'Site image',
+  invalidAlt: 'Enter alternative text with 1 to 180 characters.',
   photoHint: 'Choose a public library image. Alternative text is required (up to 180 characters).',
   photoAlt: 'Image description',
   operation: 'Operating status',

@@ -1,0 +1,14 @@
+{
+  "prNumber": 2668,
+  "body": "Messstellen und Orte verwenden dieselbe Karte, dieselben Koordinatenfelder und denselben Mediendialog.",
+  "plugins": {
+    "measurement-stations": {
+      "version": "0.1.1",
+      "body": "Wählen Sie ein öffentliches Standortbild aus der Mediathek und prüfen Sie Vorschau und Alternativtext vor dem Speichern."
+    },
+    "poi": {
+      "version": "0.0.6",
+      "body": "Die Standortkarte und die Koordinatenfelder werden gemeinsam mit dem Messstellen-Editor gepflegt."
+    }
+  }
+}

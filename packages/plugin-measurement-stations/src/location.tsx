@@ -18,17 +18,13 @@ const mapCoordinate = (value: string, key: 'latitude' | 'longitude') => {
   const result = coordinate.pipe(site.shape[key]).safeParse(value);
   return result.success ? String(result.data) : undefined;
 };
-export function StationLocation({
-  latitude,
-  longitude,
-  disabled,
-  onChange,
-}: {
+type StationLocationProps = {
   latitude: string;
   longitude: string;
   disabled: boolean;
   onChange: (point: { latitude: string; longitude: string }) => void;
-}) {
+};
+export function StationLocation({ latitude, longitude, disabled, onChange }: StationLocationProps) {
   const pt = usePluginTranslation('measurement-stations');
   const t = usePluginTranslation('shared');
   const [error, setError] = React.useState<string | null>(null);

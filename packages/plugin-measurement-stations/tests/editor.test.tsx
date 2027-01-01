@@ -55,7 +55,10 @@ vi.mock('@sva/plugin-sdk/content-media', async (load) => {
   return {
     ...actual,
     useContentMediaTranslation: () => (key: string) => key,
-    listHostMediaAssets: async () => [mocks.image],
+    listHostMediaAssets: async () => [
+      mocks.image,
+      { ...mocks.image, id: 'svg', mimeType: 'image/svg+xml' },
+    ],
     contentMediaPickerLibrary: {
       ...actual.contentMediaPickerLibrary,
       getAsset: async () => mocks.image,
@@ -450,6 +453,8 @@ it('keeps the marker, manual coordinates, media and private details in the draft
   click('picker.removeFromContent');
   expect(screen.queryByDisplayValue('Beete')).toBeNull();
   await selectImage();
+  change('photoAlt', '');
+  expect(screen.getByText('invalidAlt')).toBeTruthy();
   change('photoAlt', 'Hochbeete');
   tab('operations');
   expect(screen.getByRole('option', { name: 'active' })).toBeTruthy();

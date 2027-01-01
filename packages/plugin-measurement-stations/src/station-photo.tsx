@@ -9,6 +9,12 @@ import {
 import type { EditorState } from './editor-state.js';
 import { useStationMap } from './network.js';
 
+const extensions = new Map([
+  ['image/jpeg', 'jpg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+]);
+
 function usePreview(photo: string, canRead: boolean) {
   const legacy = Boolean(photo) && !photo.includes('.');
   const { data } = useStationMap(legacy);
@@ -49,18 +55,21 @@ export function StationPhoto({ editor }: { editor: EditorState }) {
     ),
     imagesOnly: true,
     onSelect: ({ id, mimeType, metadata }) => {
-      if (id && mimeType && !disabled)
-        update(
-          id + '.' + (mimeType === 'image/jpeg' ? 'jpg' : mimeType.split('/')[1]),
-          metadata.altText ?? ''
-        );
+      const ext = extensions.get(mimeType ?? '');
+      if (id && ext && !disabled) update(id + '.' + ext, metadata.altText ?? '');
     },
   });
+  const assets = media.assets.filter((asset) => extensions.has(asset.mimeType ?? ''));
   const labels = createContentMediaUsageLabels(pt);
   return (
     <>
       <ContentMediaUsageBlock
-        supportedFields={{ url: false, altText: true, altTextMaxLength: 180 }}
+        supportedFields={{
+          url: false,
+          altText: true,
+          altTextMaxLength: 180,
+          altTextRequired: true,
+        }}
         disabled={!media.capabilities.canSelect}
         labels={{
           ...labels,
@@ -92,7 +101,10 @@ export function StationPhoto({ editor }: { editor: EditorState }) {
         onOpenLibrary={media.picker.openLibrary}
         onAddManual={media.picker.openLibrary}
       />
-      <ContentMediaPickerOverlay media={media} translate={pt} />
+      {photo && (!photoAlt.trim() || photoAlt.trim().length > 180) && (
+        <p role="alert">{pt('invalidAlt')}</p>
+      )}
+      <ContentMediaPickerOverlay media={{ ...media, assets }} translate={pt} />
     </>
   );
 }

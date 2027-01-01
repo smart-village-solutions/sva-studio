@@ -94,7 +94,7 @@ const ContentPaginationNav = ({
   );
 };
 
-const ContentListFilters = ({
+export const ContentListFilters = ({
   routeState,
   readableContentTypes,
   navigateSearch,

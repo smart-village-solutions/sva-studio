@@ -136,6 +136,13 @@ describe('content projection read visibility', () => {
       sortDirection: 'desc',
     });
 
+    const map = await listProjectedContents(
+      ctx,
+      { page: 1, pageSize: 25, visibleTypes: ['poi.point-of-interest'], sortDirection: 'desc' },
+      undefined,
+      {}
+    );
+    await expect(map.json()).resolves.toMatchObject({ total: 0, counts: {}, groups: [] });
     await expect(response.json()).resolves.toMatchObject({
       data: [],
       pagination: {

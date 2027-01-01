@@ -14,6 +14,8 @@ import { IAM_HEADERS, patchJson, postJson, requestJson } from './iam-http-client
 import { readMainserverPayloadFilters } from './mainserver-content-bindings';
 
 import type {
+  ContentMapQuery,
+  ContentMapResult,
   ContentSelectionItem,
   CreateContentPayload,
   IamContentListResponse,
@@ -67,6 +69,18 @@ export const listContents = (
   signal?: AbortSignal
 ): Promise<IamContentListResponse> =>
   requestJson<IamContentListResponse>(`/api/v1/iam/contents?${createContentListParams(query)}`, signal ? { signal } : undefined);
+
+export const listContentMap = (
+  query: IamContentListQuery,
+  area: ContentMapQuery,
+  signal: AbortSignal
+): Promise<ContentMapResult> => {
+  const params = createContentListParams(query);
+  params.set('view', 'map');
+  if (area.bounds) params.set('bounds', area.bounds.join(','));
+  if (area.details) params.set('details', String(area.details));
+  return requestJson(`/api/v1/iam/contents?${params}`, { signal });
+};
 
 export const listContentSelection = (query: IamContentListQuery): Promise<{ data: readonly ContentSelectionItem[] }> => {
   const params = createContentListParams(query);

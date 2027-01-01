@@ -124,3 +124,22 @@ export type ContentCredentialRecovery = Readonly<{
   requestId?: string;
   originalRequestId?: string;
 }>;
+
+export type ContentBounds = [west: number, south: number, east: number, north: number];
+export type ContentMapQuery = { bounds?: ContentBounds; details?: number };
+export type ContentGroup = {
+  bounds: ContentBounds;
+  count: number;
+  type: string | null;
+  id?: string;
+};
+export type ContentMapResult = {
+  total: number;
+  counts: Record<string, number>;
+  extent?: ContentBounds;
+  groups: ContentGroup[];
+  members?: { id: string; type: string; title: string }[];
+  matching: number;
+  incomplete?: boolean;
+  syncing?: boolean;
+};

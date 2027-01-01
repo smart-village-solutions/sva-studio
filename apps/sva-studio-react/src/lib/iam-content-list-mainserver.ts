@@ -38,6 +38,7 @@ type MainserverEventItem = MainserverCategorizedItem & Readonly<{
   categoryName?: string;
   categoryId?: string;
   dates?: unknown;
+  location?: unknown;
   addresses?: unknown;
   contacts?: unknown;
   urls?: unknown;
@@ -53,6 +54,7 @@ type MainserverPoiItem = MainserverCategorizedItem & Readonly<{
   categoryName?: string;
   categoryId?: string;
   payload?: unknown;
+  location?: unknown;
   addresses?: unknown;
   contact?: unknown;
   openingHours?: unknown;
@@ -223,6 +225,7 @@ export const mapEventItem = (
     categories: item.categories,
     dates: item.dates,
     addresses: item.addresses,
+    location: item.location,
     contacts: item.contacts,
     urls: item.urls,
     tags: item.tags,
@@ -260,6 +263,7 @@ export const mapPoiItem = (
     categories: item.categories,
     payload: item.payload,
     addresses: item.addresses,
+    location: item.location,
     contact: item.contact,
     openingHours: item.openingHours,
     webUrls: item.webUrls,

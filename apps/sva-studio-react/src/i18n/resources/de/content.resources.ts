@@ -1,6 +1,24 @@
 import { contentDEErrors } from './content.errors.partial.resources.js';
 import { contentDESync } from './content.sync.partial.resources.js';
 export const contentDEResources = {
+  map: {
+    view: 'Ansicht',
+    table: 'Tabelle',
+    map: 'Karte',
+    loading: 'Karte wird geladen …',
+    error: 'Die Karte konnte nicht geladen werden. Die gefilterte Tabelle bleibt verfügbar.',
+    empty: 'Keine Treffer mit gültiger Position.',
+    summary: '{{shown}} von {{total}} mit Position · {{missing}} ohne Position',
+    incomplete: 'Vorläufiger oder begrenzter Datenstand',
+    mixed: 'Gemischte Gruppe',
+    results: 'Kartentreffer',
+    previous: 'Zurück',
+    next: 'Weiter',
+    all: 'Alle anzeigen',
+    outside: 'Keine Treffer in diesem Ausschnitt.',
+    close: 'Treffer schließen',
+    count: '{{count}} Treffer',
+  },
   leaveGuard: {
     save: 'Speichern und fortfahren',
     sessionRecovery:

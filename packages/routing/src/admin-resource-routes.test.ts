@@ -580,6 +580,11 @@ describe('admin resource routes', () => {
       .map((route) => readRouteOptions(route))
       .find((route) => route.path === '/admin/content');
 
+    expect(listRoute?.validateSearch?.({ view: 'map', page: 3 })).toMatchObject({
+      view: 'map',
+      page: 3,
+    });
+    expect(listRoute?.validateSearch?.({ view: 'invalid' })).not.toHaveProperty('view');
     expect(listRoute?.validateSearch?.({ type: 'cockpit-cards.cockpit-card' })).toMatchObject({
       type: 'cockpit-cards.cockpit-card',
       sort: undefined,

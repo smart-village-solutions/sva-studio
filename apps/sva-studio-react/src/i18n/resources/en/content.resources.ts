@@ -2,6 +2,24 @@ import { contentENErrors } from './content.errors.partial.resources.js';
 
 import { contentENSync } from './content.sync.partial.resources.js';
 export const contentENResources = {
+  map: {
+    view: 'View',
+    table: 'Table',
+    map: 'Map',
+    loading: 'Loading map …',
+    error: 'Could not load the map. The filtered table remains available.',
+    empty: 'No results with a valid location.',
+    summary: '{{shown}} of {{total}} located · {{missing}} without location',
+    incomplete: 'Preliminary or limited results',
+    mixed: 'Mixed group',
+    results: 'Map results',
+    previous: 'Previous',
+    next: 'Next',
+    all: 'Show all',
+    outside: 'No results in this area.',
+    close: 'Close results',
+    count: '{{count}} results',
+  },
   leaveGuard: {
     save: 'Save and continue',
     sessionRecovery:

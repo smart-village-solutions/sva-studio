@@ -1,3 +1,5 @@
+import { groupContent } from './iam-content-map.server.js';
+import type { ContentMapQuery, ContentMapResult } from './iam-api-content-types.js';
 import {
   compareStaticPageVersions,
   readIamStaticPageVariant,
@@ -213,11 +215,13 @@ export const loadProjectionPage = async (
   actorAccountId: string | undefined,
   activeOrganizationId: string | undefined,
   selection?: 'all',
-  fullyScopedTypes?: ReadonlySet<string>
+  fullyScopedTypes?: ReadonlySet<string>,
+  mapQuery?: ContentMapQuery
 ): Promise<{
   readonly items: readonly IamContentListItem[];
   readonly total: number;
   readonly provisional: boolean;
+  readonly map?: ContentMapResult;
 }> =>
   withInstanceScopedDb(instanceId, async (client) => {
     const target = {
@@ -296,7 +300,18 @@ SELECT
   projection.updated_by,
   projection.author_display_mode,
   projection.author_display_name,
-  projection.payload_json,
+  ${
+    mapQuery
+      ? `jsonb_build_object(
+    'points', jsonb_path_query_array(projection.payload_json, 'lax $.addresses[*].geoLocation')
+      || jsonb_path_query_array(projection.payload_json, 'lax $.location.geoLocation')
+      || jsonb_path_query_array(projection.payload_json, 'lax $.locations[*].geoLocation'),
+    'jobList', projection.payload_json -> 'jobList',
+    'constructionSiteList', projection.payload_json -> 'constructionSiteList',
+    'staticPageVariant', projection.payload_json -> 'staticPageVariant'
+  ) AS payload_json`
+      : 'projection.payload_json'
+  },
   projection.status,
   projection.validation_state,
   projection.history_ref,
@@ -359,6 +374,14 @@ WHERE ${conditions.join('\n  AND ')};
       const filtered = matchesListPayload
         ? filterProjectedListRows(deduplicated, query, matchesListPayload)
         : { rows: deduplicated, provisional: false };
+      if (mapQuery) {
+        return {
+          items: [],
+          total: filtered.rows.length,
+          provisional: filtered.provisional,
+          map: groupContent(filtered.rows, mapQuery),
+        };
+      }
       const filteredRows =
         !query.sortBy && usesMainserverLanguageOrder(query.type)
           ? sortLanguageOrderedProjectionRows(filtered.rows)

@@ -9,7 +9,7 @@ import { baseline, publicSite, network, type Device } from './measurements.js';
 import { candidates, readDevice, readTenant, type ReadSource } from './thingsboard.js';
 
 export { toPublicSite, readPublicSite } from './measurements.js';
-export type Scope = { instance: string; org: string; subject: string };
+export type Scope = { instance: string; org: string; subject: string; tenantWide?: boolean };
 type Config = z.infer<typeof network>;
 const code = z.string().refine((value) => Object.keys(soil).includes(value));
 const patch = z
@@ -37,6 +37,7 @@ type Source = {
 };
 export type Binding = Config & { origin: string; tenant: string };
 export type MeasurementHost = {
+  networkOrganization: (instance: string) => Promise<string | null>;
   prepare?: (
     scope: Scope,
     binding: Binding,
@@ -77,20 +78,20 @@ const body = z.strictObject({
 const respond = (data: unknown, status = 200) =>
   Response.json({ data }, { status, headers: { 'Cache-Control': 'no-store' } });
 
-const handle =
+const withScope = (host: MeasurementHost) =>
   (run: (scope: Scope, request: Request) => Promise<Response>) => async (ctx: Context) => {
     if (
       ctx.scope !== 'tenant' ||
       !ctx.actor.instanceId ||
-      !ctx.activeOrganizationId ||
       ctx.pluginId !== 'measurement-stations'
     )
       return respond(null, 403);
     try {
-      return await run(
-        { instance: ctx.actor.instanceId, org: ctx.activeOrganizationId, subject: ctx.actor.id },
-        ctx.request
-      );
+      const instance = ctx.actor.instanceId;
+      const owner = ctx.collectionScope === 'all' ? await host.networkOrganization(instance) : null;
+      const org = owner ?? ctx.activeOrganizationId;
+      if (!org) return respond(null, 403);
+      return await run({ instance, org, subject: ctx.actor.id, ...(owner ? { tenantWide: true } : {}) }, ctx.request);
     } catch (error) {
       if (error instanceof z.ZodError) return respond(null, 400);
       if (error instanceof Error && error.message === 'assignment_conflict')
@@ -180,6 +181,7 @@ async function confirmChange(
 export function createPluginServerHandlers(
   host: MeasurementHost
 ): Record<string, PluginServerExecutionHandler> {
+  const handle = withScope(host);
   return {
     'measurement-stations.mapState': handle(async (scope) => {
       const config = await host.configured(scope);

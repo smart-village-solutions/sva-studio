@@ -25,9 +25,7 @@ const access = (action: string) =>
   ({
     kind: 'tenant',
     moduleId: pluginId,
-    ...(['read', 'assign', 'publish'].includes(action)
-      ? { resourceContext: 'collection' as const }
-      : {}),
+    resourceContext: 'collection' as const,
     actions: {
       mode: 'allOf',
       values: ['assign', 'publish'].includes(action)

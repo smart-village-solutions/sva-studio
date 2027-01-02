@@ -41,6 +41,7 @@ it('rejects repeated pages and missing inventory before reading telemetry', asyn
 });
 it('does not request secrets without organization and does not expose provider errors', async () => {
   const host: MeasurementHost = {
+    networkOrganization: vi.fn(async () => null),
     connection: vi.fn(async () => {
       throw new Error('confidential response');
     }),
@@ -65,6 +66,16 @@ it('does not request secrets without organization and does not expose provider e
   expect(host.connection).not.toHaveBeenCalled();
   const response = await handler({ ...context, activeOrganizationId: crypto.randomUUID() });
   expect(response.status).toBe(503);
+  expect((await handler({ ...context, collectionScope: 'all' })).status).toBe(403);
+  const owner = crypto.randomUUID();
+  host.networkOrganization = vi.fn(async () => owner);
+  for (const activeOrganizationId of [undefined, crypto.randomUUID()]) {
+    await handler({ ...context, collectionScope: 'all', activeOrganizationId });
+    expect(host.configured).toHaveBeenLastCalledWith({
+      instance: 'tenant', org: owner, subject: 'actor', tenantWide: true,
+    });
+  }
+  expect((await handler({ ...context, collectionScope: 'organization' })).status).toBe(403);
   expect(await response.text()).not.toContain('confidential');
 });
 
@@ -92,6 +103,7 @@ it('requires an exact typed change and matching public evidence before closing a
   const prepare = vi.fn(async () => ({ ...change, operation, deviceId: id, tenant }));
   const assign = vi.fn();
   const host: MeasurementHost = {
+    networkOrganization: vi.fn(async () => null),
     prepare,
     cancel: vi.fn(),
     assign,
@@ -164,6 +176,7 @@ function pilot() {
   };
   const binding = { ...network, origin, tenant };
   const host: MeasurementHost = {
+    networkOrganization: vi.fn(async () => null),
     configured: async () => binding,
     configure: vi.fn(),
     connection: async () => source,

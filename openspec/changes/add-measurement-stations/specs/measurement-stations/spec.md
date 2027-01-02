@@ -162,3 +162,20 @@ Die Demo SHALL nur die explizit freigegebenen Standortdaten einer autorisierten 
 - **WHEN** die Revision oder Gerätezuordnung gewechselt hat, Rechte fehlen oder der Export die neuen Werte nicht bestätigt
 - **THEN** wird ein veralteter Auftrag vor dem Schreiben abgelehnt oder bei unklarem Ausgang zur Prüfung offengehalten
 - **AND** eine Wiederholung überschreibt keine zwischenzeitlich geänderten Werte
+
+### Requirement: Berechtigungen bei bestehenden Messstellen
+
+Das Studio SHALL bei bestehenden Messstellen und Messnetzen den wirksamen Geltungsbereich der erforderlichen Aktionen auswerten. Mandantenweit berechtigte Nutzer benötigen keine eigene Mitgliedschaft in der Eigentümerorganisation. Die Bindung der Ressource bleibt erhalten.
+
+#### Scenario: Persönlicher Kontext mit mandantenweiten Rechten
+
+- **GIVEN** eine bestehende Messstelle mit Gerätezuordnung und allen für die jeweilige Aktion erforderlichen mandantenweiten Rechten
+- **WHEN** eine Person ohne aktive Organisation die Bezeichnung speichert oder den Kartenstand abruft
+- **THEN** bleibt der Eigentümer erhalten und der gespeicherte Titel ist vom öffentlichen Stand unterscheidbar
+- **AND** eine Übertragung erfordert weiterhin eine gesondert berechtigte und bestätigte Aktion
+
+#### Scenario: Eingeschränkte Rechte
+
+- **WHEN** organisationsgebundene Rechte außerhalb der aktiven Eigentümerorganisation oder ohne wirksame Mitgliedschaft für das Netz verwendet werden
+- **THEN** bleibt der Zugriff auf fremde Geräte und Schreibvorgänge gesperrt
+- **AND** ein fehlender Zugriff wird nicht als fehlender Kartenstand ausgegeben

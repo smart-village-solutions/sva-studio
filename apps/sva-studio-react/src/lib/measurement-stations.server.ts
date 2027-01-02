@@ -13,8 +13,14 @@ import {
 } from './instance-interface-thingsboard-record.server.js';
 
 const { withInstanceDb, loadDefaultExternalInterfaceRecord } = pluginServerHost;
-const member = `SELECT a.id FROM iam.accounts a JOIN iam.account_organizations m ON a.id=m.account_id
- WHERE m.instance_id=$1 AND m.organization_id=$2 AND a.keycloak_subject=$3 AND NOT a.is_blocked AND a.soft_deleted_at IS NULL`;
+const member = (scope: Scope) => `SELECT a.id FROM iam.accounts a
+ JOIN iam.instance_memberships im ON im.account_id=a.id AND im.instance_id=a.instance_id
+ WHERE a.instance_id=$1 AND a.keycloak_subject=$3 AND a.status='active' AND NOT a.is_blocked
+ AND a.soft_deleted_at IS NULL AND a.permanently_deleted_at IS NULL
+ AND a.deletion_lifecycle_state='active' AND a.deactivated_at IS NULL
+ AND EXISTS (${scope.tenantWide
+    ? 'SELECT 1 FROM iam.measurement_networks own WHERE own.instance_id=$1 AND own.organization_id=$2'
+    : 'SELECT 1 FROM iam.account_organizations m WHERE m.instance_id=$1 AND m.organization_id=$2 AND m.account_id=a.id'})`;
 const params = (s: Scope) => [s.instance, s.org, s.subject];
 // Take the lock before the statement snapshot used for the first binding or rename.
 const networkLock = "SELECT pg_advisory_xact_lock(hashtext($1),hashtext('measurement_network'))";
@@ -95,15 +101,11 @@ export const measurementHost: MeasurementHost = {
     }
   },
   async connection(scope) {
-    const allowed = await withInstanceDb(
-      scope.instance,
-      async (db) =>
-        (
-          await db.query(
-            `${member} AND NOT EXISTS (SELECT 1 FROM iam.measurement_networks n WHERE n.instance_id=$1 AND n.organization_id<>$2)`,
-            params(scope)
-          )
-        ).rowCount === 1
+    const allowed = await withInstanceDb(scope.instance, async (db) =>
+      (await db.query(
+        `${member(scope)} AND NOT EXISTS (SELECT 1 FROM iam.measurement_networks n WHERE n.instance_id=$1 AND n.organization_id<>$2)`,
+        params(scope)
+      )).rowCount === 1
     );
     if (!allowed) return null;
     const entry = await loadDefaultExternalInterfaceRecord(scope.instance, 'thingsboard');
@@ -174,24 +176,24 @@ export const measurementHost: MeasurementHost = {
       },
     };
   },
-  configured: (scope) =>
-    withInstanceDb(
-      scope.instance,
-      async (db) =>
-        (
-          await db.query<Binding>(
-            `SELECT ${networkColumns} FROM iam.measurement_networks
- WHERE instance_id=$1 AND organization_id=$2 AND EXISTS (${member})`,
-            params(scope)
-          )
-        ).rows[0] ?? null
-    ),
+  networkOrganization: (instance) => withInstanceDb(instance, async (db) =>
+    (await db.query<{ organization_id: string }>(
+      'SELECT organization_id FROM iam.measurement_networks WHERE instance_id=$1', [instance]
+    )).rows[0]?.organization_id ?? null
+  ),
+  configured: (scope) => withInstanceDb(scope.instance, async (db) =>
+    (await db.query<Binding>(
+      `SELECT ${networkColumns} FROM iam.measurement_networks
+ WHERE instance_id=$1 AND organization_id=$2 AND EXISTS (${member(scope)})`,
+      params(scope)
+    )).rows[0] ?? null
+  ),
   configure: (scope, b) =>
     withInstanceDb(scope.instance, async (db) => {
       await db.query(networkLock, [scope.instance]);
       const result = await db.query(
         `INSERT INTO iam.measurement_networks AS n (instance_id,organization_id,interface_id,origin,tenant_id,name,stale_hours)
- SELECT $1,$2,$4,$5,$6,$7,$8 WHERE EXISTS (${member})
+ SELECT $1,$2,$4,$5,$6,$7,$8 WHERE EXISTS (${member(scope)})
  AND EXISTS(SELECT 1 FROM iam.instance_external_interfaces WHERE instance_id=$1 AND id=$4 AND base_url=$5 AND type_key='thingsboard' AND enabled)
  ON CONFLICT(instance_id) DO UPDATE SET name=excluded.name,stale_hours=excluded.stale_hours
  WHERE n.organization_id=excluded.organization_id AND n.interface_id=excluded.interface_id AND n.tenant_id=excluded.tenant_id AND n.origin=excluded.origin
@@ -221,7 +223,7 @@ export const measurementHost: MeasurementHost = {
  FROM iam.measurement_assignments a JOIN iam.measurement_networks n USING(instance_id)
  JOIN iam.contents c ON c.instance_id=a.instance_id AND c.id=a.content_id
  WHERE a.instance_id=$1 AND n.organization_id=$2 AND c.owner_organization_id=$2 AND c.content_type='measurement-stations.station'
- AND EXISTS (${member}) AND a.content_id=$4 AND a.valid_until IS NULL`,
+ AND EXISTS (${member(scope)}) AND a.content_id=$4 AND a.valid_until IS NULL`,
       [...params(scope), id, isDemoWriter(scope.instance, origin) ? origin : '']
     );
     return result.rows[0] ?? null;
@@ -242,7 +244,7 @@ export const measurementHost: MeasurementHost = {
           `SELECT a.device_id,a.pending_change,a.snapshot,c.title,c.payload_json FROM iam.measurement_assignments a
      JOIN iam.measurement_networks n USING(instance_id) JOIN iam.contents c ON c.instance_id=a.instance_id AND c.id=a.content_id
      JOIN iam.instance_external_interfaces i ON i.instance_id=n.instance_id AND i.id=n.interface_id
-     WHERE a.instance_id=$1 AND n.organization_id=$2 AND c.owner_organization_id=$2 AND EXISTS (${member})
+     WHERE a.instance_id=$1 AND n.organization_id=$2 AND c.owner_organization_id=$2 AND EXISTS (${member(scope)})
      AND a.content_id=$4 AND c.current_revision_ref=$5 AND c.content_type='measurement-stations.station'
      AND a.valid_until IS NULL AND a.tenant_id=$6 AND a.origin=$7 AND n.interface_id=$8 AND n.tenant_id=a.tenant_id
      AND i.enabled AND i.base_url=a.origin AND n.origin=a.origin AND n.name=c.payload_json->>'network' FOR UPDATE OF a,c,n,i`,
@@ -289,7 +291,7 @@ export const measurementHost: MeasurementHost = {
         scope.instance,
         id,
       ]);
-      const actor = (await db.query<{ id: string }>(member, params(scope))).rows[0];
+      const actor = (await db.query<{ id: string }>(member(scope), params(scope))).rows[0];
       if (!actor) return conflict();
       const station = await db.query(
         `SELECT c.id FROM iam.contents c JOIN iam.measurement_networks n USING(instance_id)

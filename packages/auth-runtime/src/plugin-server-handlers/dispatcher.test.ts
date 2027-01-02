@@ -583,6 +583,7 @@ describe('plugin server handler dispatcher', () => {
         scope: 'tenant',
         sessionId: 'session-1',
         activeOrganizationId: 'organization-a',
+        collectionScope: 'all',
         actor: expect.objectContaining({
           id: 'user-1',
           instanceId: 'tenant-a',
@@ -598,29 +599,59 @@ describe('plugin server handler dispatcher', () => {
     });
   });
 
-  it('denies tenant collection access without an active organization before resolving grants', async () => {
-    const descriptor = tenantDescriptor();
-    const handler = vi.fn<PluginServerExecutionHandler>(() => new Response('unexpected'));
-    const resolvePermissions = vi.fn().mockResolvedValue({
-      ok: true,
-      permissions: [{ action: 'news.read', resourceType: 'news' }],
-    });
-    const dispatch = createPluginServerHandlerDispatcher({
-      descriptors: new Map([[descriptor.id, descriptor]]),
-      handlers: { [descriptor.id]: handler },
-      dependencies: {
-        authenticate: authenticateAs({ id: 'user-1', roles: [], instanceId: 'tenant-a' }),
-        readTenantAccess: vi.fn().mockResolvedValue({ allowed: true, reason: 'ready' }),
-        resolvePermissions,
-      },
-    });
-
-    const response = await dispatch(new Request('https://tenant.test/api/v1/plugins/news/items'));
-
-    expect(response?.status).toBe(403);
-    expect(resolvePermissions).not.toHaveBeenCalled();
-    expect(handler).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['global', undefined, { accessScope: 'all' }, 'all'],
+    ['legacy unrestricted', undefined, {}, 'all'],
+    ['mixed allOf', 'a', { accessScope: 'organization', organizationId: 'a' }, 'organization'],
+    ['bound all', 'a', { accessScope: 'all', organizationId: 'a' }, 'organization'],
+    ['missing context', undefined, { organizationId: 'a' }, null],
+    ['foreign organization', 'a', { organizationId: 'b' }, null],
+    ['unbound organization', 'a', { accessScope: 'organization' }, null],
+    ['own', undefined, { accessScope: 'own' }, null],
+    ['missing second action', 'a', null, null],
+  ] as const)(
+    'checks the entire collection requirement for %s grants',
+    async (_name, org, grant, expected) => {
+      const descriptor: PluginServerHandlerRegistryEntry = {
+        ...tenantDescriptor(),
+        accessRequirement: {
+          kind: 'tenant',
+          moduleId: 'news',
+          resourceContext: 'collection',
+          actions: { mode: 'allOf', values: ['news.read', 'news.update'] },
+        },
+      };
+      const handler = vi.fn<PluginServerExecutionHandler>(() => new Response('ok'));
+      const dispatch = createPluginServerHandlerDispatcher({
+        descriptors: new Map([[descriptor.id, descriptor]]),
+        handlers: { [descriptor.id]: handler },
+        dependencies: {
+          authenticate: authenticateAs(
+            { id: 'user-1', roles: ['system_admin'], instanceId: 'tenant-a' },
+            org
+          ),
+          readTenantAccess: vi.fn().mockResolvedValue({ allowed: true, reason: 'ready' }),
+          resolvePermissions: vi.fn().mockResolvedValue({
+            ok: true,
+            permissions: [
+              { action: 'news.read', resourceType: 'news', accessScope: 'all' },
+              ...(grant ? [{ action: 'news.update', resourceType: 'news', ...grant }] : []),
+            ],
+          }),
+        },
+      });
+      const response = await dispatch(new Request('https://tenant.test/api/v1/plugins/news/items'));
+      if (expected) {
+        expect(response?.status).toBe(200);
+        expect(handler).toHaveBeenCalledWith(
+          expect.objectContaining({ collectionScope: expected })
+        );
+      } else {
+        expect(response?.status).toBe(403);
+        expect(handler).not.toHaveBeenCalled();
+      }
+    }
+  );
 
   it.each([
     ['own-scoped', { accessScope: 'own' as const }],
@@ -799,6 +830,7 @@ describe('plugin server handler dispatcher', () => {
         actorAccountId: 'user-1',
       });
       expect(handler).toHaveBeenCalledOnce();
+      expect(handler.mock.calls[0]?.[0]).not.toHaveProperty('collectionScope');
     }
   );
 

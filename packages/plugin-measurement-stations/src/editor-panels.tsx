@@ -87,6 +87,9 @@ function generalPanel({
     </fieldset>
   );
 }
+function assignmentError(state: EditorState['state'], pt: EditorState['pt']) {
+  return <p role="alert">{pt(state.denied ? 'accessDenied' : 'sourceError')}</p>;
+}
 function sensorPanel({
   current,
   assignable,
@@ -119,7 +122,7 @@ function sensorPanel({
       {refreshError && <p role="alert">{pt('sourceError')}</p>}
     </div>
   ) : record && state.failed ? (
-    <p role="alert">{pt(state.denied ? 'accessDenied' : 'sourceError')}</p>
+    assignmentError(state, pt)
   ) : record && state.data === undefined ? (
     pt('loading')
   ) : record && assignable && !dirty ? (
@@ -143,7 +146,7 @@ function sensorPanel({
 }
 function publicationPanel(editor: EditorState) {
   const { current, pt, state, canPublish, open, busy, dirty, apply } = editor;
-  if (state.failed) return <p role="alert">{pt(state.denied ? 'accessDenied' : 'sourceError')}</p>;
+  if (state.failed) return assignmentError(state, pt);
   if (editor.record && state.data === undefined) return pt('loading');
   return (
     <div className="space-y-4">

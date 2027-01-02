@@ -11,6 +11,7 @@ export type TestSyncState = {
   snapshot_state?: string;
   completed_page?: number;
   available_count?: number;
+  skipped_invalid_count?: number;
   is_total_final?: boolean;
   generation?: number;
   completed_generation?: number;
@@ -88,6 +89,7 @@ const partialRunningSyncState = (
     'hot' | 'reconciliation',
   snapshot_state: current.last_succeeded_at ? 'complete_refreshing' : 'partial_running',
   completed_page: 0,
+  skipped_invalid_count: 0,
   is_total_final: Boolean(
     context.queryValue(values, firstPayloadIndex + (context.fixture.syncScopeKeyColumnAvailable ? 3 : 2)) &&
       current.is_total_final
@@ -273,6 +275,7 @@ const buildUpdatedSyncState = (
     ...current,
     completed_page: Number(context.queryValue(values, firstPayloadIndex, 0)),
     available_count: Number(context.queryValue(values, firstPayloadIndex + 1, 0)),
+    skipped_invalid_count: Number(context.queryValue(values, firstPayloadIndex + 2, 0)),
     is_total_final: false,
   };
 };

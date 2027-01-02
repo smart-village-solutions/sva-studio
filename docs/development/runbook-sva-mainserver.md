@@ -466,6 +466,8 @@ Report-Datei:
 
 Die Inhaltsübersicht verwendet standardmäßig schlanke Mainserver-Listenadapter, partielle Reads und die Antwort auf den manuellen Refresh nach der lokalen Annahme. Der Listenabruf zeigt die gespeicherten ersten Seiten und den Abschluss des Abgleichs.
 
+Persönlicher Zugang und Organisationszugang können für denselben Inhaltstyp je einen Status liefern. Der manuelle Abgleich fasst wiederholte Typangaben vor der Berechtigungsprüfung zusammen. Pro Anfrage darf für jeden Typ und Zugang höchstens ein Lauf starten. Bei einem Fehler auf Seite 1 nach bereits gespeicherter erster Seite die Starts nach Anfrage, Typ und Zugang vergleichen. Die Laufreferenz verbindet Speicherung und Fehler. Ein erneuter Abruf derselben Seite innerhalb einer paginierten Quelle bleibt ein Fehler.
+
 - `SVA_CONTENT_PROJECTION_ADAPTER_MODE=slim|legacy` (Standard: `slim`)
 - `SVA_CONTENT_PROJECTION_PARTIAL_READS_ENABLED=true|false` (Standard: `true`)
 - `SVA_CONTENT_PROJECTION_HOT_COMPLETION_ENABLED=true|false` (Standard: `true`)

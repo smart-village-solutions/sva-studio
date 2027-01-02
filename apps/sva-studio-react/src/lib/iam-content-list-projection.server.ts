@@ -53,10 +53,10 @@ export const refreshProjectedContents = async (
   request?: Request
 ): Promise<Response> => {
   const { getWorkspaceContext } = await import('@sva/server-runtime');
-  const normalizedVisibleTypes =
-    input.visibleTypes?.filter(
-      (value) => value.trim().length > 0 && value !== EMPTY_VISIBLE_TYPE_SENTINEL
-    ) ?? [];
+  // The list reports one state per principal. Expand each requested type into principals only once.
+  const normalizedVisibleTypes = [...new Set(input.visibleTypes)].filter(
+    (value) => value.trim().length > 0 && value !== EMPTY_VISIBLE_TYPE_SENTINEL
+  );
   const typeAuthorization = await authorizeRequestedTypes(ctx, normalizedVisibleTypes);
   if (typeAuthorization instanceof Response) return typeAuthorization;
 

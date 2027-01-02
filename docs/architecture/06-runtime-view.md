@@ -1787,6 +1787,8 @@ Der Worker prüft Modulzugang, Zugangsbindung, aktuelle Berechtigungen, Sichtbar
 
 ## Messstelle aus einem Gerät übernehmen
 
+Beim erneuten Öffnen einer Messstelle prüft der Server die Rechte am Bestand. Bei vollständigen instanzweiten Rechten können Nutzer im persönlichen Kontext speichern und den Kartenstand abrufen. Eine fehlende Abrufberechtigung zeigt der Editor gesondert an. Das lokale Speichern löst keine Veröffentlichung aus.
+
 1. Die Organisation bindet eine freigegebene ThingsBoard-Verbindung. Der Host prüft den Mandanten und die Lesbarkeit der Geräteliste.
 2. Der Editor fordert bei Bedarf Kandidaten an. Der Server liest Seiten vollständig und berücksichtigt ausschließlich die vorgesehenen Kanäle. Die Auswahl übernimmt Vorschläge für Name und Position.
 3. Das Studio speichert zunächst einen eigenständigen Entwurf mit Idempotenzschlüssel. Anschließend validiert es die gewählte Geräte-ID erneut. Bei einem Fehler bleibt die Messstelle bestehen. Die Zuordnung lässt sich unter Sensorik prüfen.

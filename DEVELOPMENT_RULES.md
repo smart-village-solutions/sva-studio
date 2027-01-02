@@ -217,6 +217,12 @@ const invalidReadAction = 'read';
 const invalidCreateAction = 'create';
 ```
 
+### Autorisierung von Plugin-Aktionen
+
+- Plugins nutzen für jede Aktion die zentrale [IAM-Entscheidung](openspec/specs/iam-access-control/spec.md) für Instanz, aktiviertes Modul, effektive Rechte und gegebenenfalls den konkreten Datensatz. Die UI folgt den vom Host ermittelten Befugnissen. Der Server prüft auch direkte Aufrufe.
+- Eigentümerschaft, Organisationsmitgliedschaft und [aktiver Organisationskontext](openspec/specs/iam-organizations/spec.md) sind getrennt zu behandeln. Plugins dürfen instanzweite Rechte und den Datensatzscope `all` weder an eine Organisationsmitgliedschaft noch an die Auswahl einer Organisation knüpfen. Ein Rollenname wie `system_admin` ersetzt keine Berechtigungsprüfung.
+- Für Aktionen, die ausdrücklich im Namen einer Organisation ausgeführt werden, muss der Fachvertrag den erforderlichen Kontext benennen. Prüfe die [Geltungsbereiche für Inhaltsrechte](docs/development/plugin-development.md#geltungsbereiche-für-inhaltsrechte) für die betroffenen Aktionen mit und ohne aktive Organisation.
+
 ---
 
 ## 1.4 Server-Orchestrierung und Routing-Verantwortung

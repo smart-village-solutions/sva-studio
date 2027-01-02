@@ -75,8 +75,8 @@ it.skipIf(
         [org, instance]
       );
       await pool.query(
-        'INSERT INTO iam.accounts(id,instance_id,keycloak_subject) VALUES ($1,$2,$3)',
-        [user, instance, subject]
+        'INSERT INTO iam.accounts(id,instance_id,keycloak_subject,status) VALUES ($1,$2,$3,$4)',
+        [user, instance, subject, 'active']
       );
       await pool.query(
         'INSERT INTO iam.instance_memberships(instance_id,account_id) VALUES($1,$2)',
@@ -99,7 +99,18 @@ it.skipIf(
         );
         competingLocks.push(rows[0].acquired);
       });
+      const personal = { ...scope, subject: randomUUID(), tenantWide: true };
+      const account = randomUUID();
+      await pool.query('INSERT INTO iam.accounts(id,instance_id,keycloak_subject,status) VALUES ($1,$2,$3,$4)',
+        [account, instance, personal.subject, 'active']);
+      await pool.query('INSERT INTO iam.instance_memberships(instance_id,account_id) VALUES($1,$2)',
+        [instance, account]);
+      expect(await host.networkOrganization(instance)).toBeNull();
+      await expect(host.configure(personal, b)).rejects.toThrow('assignment_conflict');
       await host.configure(scope, b);
+      expect(await host.networkOrganization(instance)).toBe(org);
+      expect(await host.configured(personal)).toEqual(b);
+      expect(await host.configured({ ...personal, tenantWide: false })).toBeNull();
       expect(await host.configured(scope)).toEqual(b);
       const ids = [randomUUID(), randomUUID()];
       for (const id of ids)
@@ -136,7 +147,10 @@ it.skipIf(
       ).rows[0].current_revision_ref;
       const change = { field: 'map', expected: false, target: true } as const;
       if (!host.prepare) throw new Error('missing prepare');
-      const command = await host.prepare(scope, b, winner, revision, change);
+      expect(await host.snapshot(personal, winner)).toMatchObject({ snapshot: d });
+      expect(await host.snapshot({ ...personal, org: randomUUID() }, winner)).toBeNull();
+      expect(await host.snapshot({ ...personal, instance: 'other' }, winner)).toBeNull();
+      const command = await host.prepare(personal, b, winner, revision, change);
       expect(await host.prepare(scope, b, winner, revision, null)).toEqual(command);
       await expect(
         host.prepare({ ...scope, org: randomUUID() }, b, winner, revision, null)

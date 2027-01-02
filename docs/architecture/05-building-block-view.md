@@ -1433,4 +1433,6 @@ Die Studio-Modulübersicht verwendet den normalisierten Plugin-Katalog als Quell
 
 ## Messstellen
 
+Der Dispatcher übergibt bei Sammlungen den serverseitig geprüften Geltungsbereich der gesamten Aktionsanforderung. Der Messstellen-Host ermittelt bei instanzweitem Zugriff den Eigentümer des bestehenden Netzes aus der Instanzdatenbank.
+
 Das optionale Paket `measurement-stations` liefert die Detailansicht für `measurement-stations.station`, die Messnetzeinstellungen und die Anwendung Wasserkarte. Die Stammdaten liegen in `iam.contents`. Die vorhandene Projektion versorgt die Liste unabhängig von ThingsBoard. Der Host stellt dem serverseitigen Plugin begrenzte Funktionen für Geräteabrufe, Zuordnungen, Kartenstand und die lokal begrenzte Änderung von Standortdaten, Bodenart und Freigabe zur Verfügung. Die gemeinsame Inhaltskarte verwendet die Koordinaten der Projektion. POIs und Messstellen verwenden `StudioLocationMap` und `StudioCoordinateFields`. Das Standortbild verwendet den gemeinsamen Mediendialog und `ContentMediaUsageBlock` für Vorschau und Alternativtext. Die vier bisherigen Demo-Kennungen bleiben lesbar. Gerätezugänge verbleiben im Host. Die [Datenbankübersicht](../development/studio-db-schema.md) beschreibt die beiden ergänzenden Tabellen.

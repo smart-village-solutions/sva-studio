@@ -426,17 +426,17 @@ describe('content mutations', () => {
     expect(state.createContentMock).not.toHaveBeenCalled();
   });
 
-  it('locks station updates to the active organization, editor fields and exact revision', async () => {
+  it('keeps station ownership, editor fields and exact revision after authorization', async () => {
     const url = 'https://studio.test/api/v1/iam/contents/content-1';
     const request = new Request(url, { headers: { 'If-Match': '"first"' } });
     state.loadContentByIdMock.mockResolvedValue({
       id: 'content-1',
       contentType: 'measurement-stations.station',
       organizationId: actor.activeOrganizationId,
+      ownerOrganizationId: actor.activeOrganizationId,
     });
-    expect(
-      (await updateContentResponse(request, { ...actor, activeOrganizationId: 'other' })).status
-    ).toBe(409);
+    state.parseRequestBodyMock.mockResolvedValueOnce({ ok: true, data: { organizationId: 'other' } });
+    expect((await updateContentResponse(request, actor)).status).toBe(409);
     state.parseRequestBodyMock.mockResolvedValueOnce({ ok: true, data: { status: 'published' } });
     expect((await updateContentResponse(request, actor)).status).toBe(409);
     expect((await updateContentResponse(new Request(url), actor)).status).toBe(409);
@@ -444,10 +444,16 @@ describe('content mutations', () => {
     const { ContentRevisionConflict } = await import('./repository.js');
     state.updateContentMock.mockRejectedValueOnce(new ContentRevisionConflict());
     expect((await updateContentResponse(request, actor)).status).toBe(409);
-    expect((await updateContentResponse(request, actor)).status).toBe(200);
+    const personal = { ...actor, activeOrganizationId: undefined };
+    expect((await updateContentResponse(request, personal)).status).toBe(200);
     expect(state.updateContentMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ expectedRevision: 'first' })
+      expect.objectContaining({
+        expectedRevision: 'first',
+        expectedSourcePrincipal: { type: 'organization', id: actor.activeOrganizationId },
+        title: 'Neu',
+      })
     );
+    expect(state.updateContentMock.mock.lastCall?.[0]).not.toHaveProperty('organizationId');
   });
 
   it('handles update request validation, authorization and success paths', async () => {

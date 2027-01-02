@@ -37,6 +37,8 @@ type PluginUserServerHandlerExecutionContext = Readonly<{
   scope: 'platform' | 'tenant';
   pathParams: Readonly<Record<string, string>>;
   activeOrganizationId?: string;
+  /** Server-authorized scope for this collection handler's complete action requirement. */
+  collectionScope?: 'all' | 'organization';
   actor: Readonly<{
     id: string;
     roles: readonly string[];

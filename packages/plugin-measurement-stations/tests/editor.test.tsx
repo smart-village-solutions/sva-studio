@@ -1,3 +1,4 @@
+import { MainserverApiError } from '@sva/plugin-sdk';
 import React from 'react';
 import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -223,6 +224,22 @@ function serve(binding: unknown = assigned) {
     throw Error('unexpected path');
   });
 }
+it.each([
+  ['forbidden', 'accessDenied'],
+  ['http_503', 'sourceError'],
+])('distinguishes %s from an unconfirmed map state', async (code, message) => {
+  mocks.request.mockImplementation(async ({ url }) => {
+    if (url.includes('assignment?')) throw new MainserverApiError(code);
+    return { data: station };
+  });
+  render(<Detail />);
+  await screen.findByText('Park');
+  fireEvent.click(screen.getByRole('tab', { name: 'publication' }));
+  await screen.findByText(message);
+  expect(screen.queryByText('unknown')).toBeNull();
+  expect(screen.queryByText('locked')).toBeNull();
+});
+
 it('loads the bound device, refreshes it and publishes against the stored revision', async () => {
   serve();
   render(<Detail />);

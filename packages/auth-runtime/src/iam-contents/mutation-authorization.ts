@@ -6,6 +6,8 @@ import {
   type IamContentStatus,
 } from '@sva/core';
 
+import type { EffectivePermission } from '@sva/iam-core';
+
 import { createApiError } from '../iam-account-management/api-helpers.js';
 import type { UpdateContentSchemaInput } from './schemas.js';
 import type { ResolvedContentActor } from './request-context.js';
@@ -81,6 +83,18 @@ export const resolveUpdateContentActions = (
   return [...requiredCapabilities].map(resolveContentAuthorizationAction);
 };
 
+// Legacy grants may lack accessScope. A membership alone must not grant access
+// to the station when its owner is not the active organization.
+const matchesSourceGrant = (
+  actor: ResolvedContentActor['actor'],
+  content: IamContentListItem,
+  grant: EffectivePermission
+): boolean =>
+  content.contentType !== 'measurement-stations.station' ||
+  !grant.organizationId ||
+  (grant.organizationId === actor.activeOrganizationId &&
+    grant.organizationId === content.ownerOrganizationId);
+
 export const authorizeUpdateContentActions = async (
   actor: ResolvedContentActor['actor'],
   contentId: string,
@@ -100,6 +114,10 @@ export const authorizeUpdateContentActions = async (
     return sourcePermissions.error;
   }
 
+  const permissions = sourcePermissions.permissions.filter((grant) =>
+    matchesSourceGrant(actor, currentContent, grant)
+  );
+
   for (const action of actions) {
     const authorizationError = await authorizeContentAction(
       actor,
@@ -112,7 +130,7 @@ export const authorizeUpdateContentActions = async (
         ownerUserId: currentContent.ownerUserId,
         ownerOrganizationId: currentContent.ownerOrganizationId,
       },
-      { permissions: sourcePermissions.permissions }
+      { permissions }
     );
     if (authorizationError) {
       return authorizationError;

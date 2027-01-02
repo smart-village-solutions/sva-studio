@@ -685,7 +685,21 @@ export const pluginNews: PluginDefinition = {
 
 Ein Plugin kann keinen, einen oder mehrere Studio-Inhaltstypen anmelden. Für jeden Typ beschreibt `studioContentType` den Lesezugang mit `requiredReadAction` und `detailPath`. Für einen schreibgeschützten Typ genügt dieser Zugang. Ergänze `requiredCreateAction` zusammen mit `createPath`, bei Bearbeitung `requiredUpdateAction` und bei Löschung `requiredDeleteAction`. Die Aktionen müssen im eigenen Namensraum als Berechtigungen registriert sein. Der Standardhelfer deklariert alle vier Aktionen. Einzellöschung setzt keinen Sammelhandler voraus.
 
-Studio bietet für Read, Update und Delete automatisch `own`, `organization` und `all` an. Create hat keine Scope-Auswahl. Der Typ liefert den aktuellen persönlichen oder organisatorischen Inhaber beziehungsweise den DataProvider. IAM prüft die Rechte zentral. Ein Rollenprofil beeinflusst nur die vergebenen Rechte. Eine Abweichung vom gemeinsamen Modell erfordert eine begründete und getestete Vertragsänderung. Der [Katalogtest](../../apps/sva-studio-react/src/lib/plugin-catalog.server.test.ts) läuft über die registrierten Typen.
+Beim Anlegen prüft der Host das Create-Recht und die geltende Autorenrichtlinie. Create hat keine Scope-Auswahl. Bei bestehenden Inhalten prüft IAM den Datensatz anhand der gespeicherten technischen Eigentümerschaft beziehungsweise der bestätigten DataProvider-Bindung. Wer einen Inhalt angelegt hat, ist dadurch allein noch kein Eigentümer. Ein Wechsel der aktiven Organisation überträgt keinen Inhalt.
+
+Für Read, Update und Delete ermittelt [IAM](../../openspec/specs/iam-access-control/spec.md) den wirksamen Scope je Aktion innerhalb der aktuellen Instanz. Für lokale Inhalte gilt folgende Zuordnung.
+
+| Scope          | Ohne aktive Organisation                      | Mit aktiver Organisation                     |
+| -------------- | --------------------------------------------- | -------------------------------------------- |
+| `own`          | Persönliches Eigentum des Kontos              | Persönliches Eigentum des Kontos             |
+| `organization` | Wie `own`                                     | Zusätzlich Eigentum der aktiven Organisation |
+| `all`          | Alle Datensätze im Geltungsbereich der Aktion | Unverändert instanzweit                      |
+
+Für den [aktiven Kontext](../../openspec/specs/iam-organizations/spec.md) zählt die serverseitig bestätigte Organisation der Session. Weitere Mitgliedschaften erweitern den Scope nicht. Eine Person mit `system_admin` kann im persönlichen Kontext arbeiten. Für sie und ein reguläres Konto mit denselben effektiven Rechten gelten dieselben Prüfungen. Auch bei `all` bleiben Modulaktivierung, Instanzgrenze, weitere erforderliche Aktionen und die Autorisierung externer Systeme wirksam.
+
+Nutze in der UI die vom Host gelieferten Befugnisse je Datensatz. Prüfe serverseitig für Liste, Detailansicht und direkte API-Aufrufe die jeweils erforderlichen Rechte am tatsächlichen Ziel. Ein gemeinsamer Handler darf Aufrufe ohne `activeOrganizationId` nicht pauschal ablehnen. Wenn eine Aktion ausdrücklich im Namen einer Organisation erfolgt, prüfe dafür den vertraglich geforderten Kontext. Zeige fehlende Berechtigungen oder einen fehlenden Kontext getrennt von leeren Daten und technischen Fehlern an.
+
+Eine Abweichung vom gemeinsamen Modell erfordert eine begründete und getestete Vertragsänderung. Der [Katalogtest](../../apps/sva-studio-react/src/lib/plugin-catalog.server.test.ts) prüft die registrierten Typen. Die tatsächliche Autorisierung wird unter QS-05 geprüft.
 
 ### `adminResources`
 
@@ -915,6 +929,7 @@ Automatische UI-/Accessibility-Tests werden um eine gezielte manuelle Prüfung k
 
 - Serverseitige Beiträge prüfen veröffentlichte Node-Entries ohne Browser-Runtime; relative Runtime-Imports und deklarierte Dependencies erfüllen den Studio-Serververtrag. Keine Instanziierung von React-/DOM-Code als Voraussetzung eines Serverimports.
 - Jede Mutation wird serverseitig autorisiert und validiert; Namespace, Instanzbindung, Modulaktivierung, Rechte und gegebenenfalls CSRF werden auch über direkte API-Aufrufe geprüft. Browser-Guards oder gemockte Host-Kontexte sind dafür kein Ersatz.
+- Prüfe bei Inhaltsrechten die [Scope-Fälle](#geltungsbereiche-für-inhaltsrechte) in UI und API. Teste `all` ohne Organisationsmitgliedschaft mit einem Fachkonto und separat mit `system_admin`. Ein fremder Organisationsdatensatz derselben Instanz muss bei den erforderlichen `all`-Rechten bearbeitbar sein. Mit `organization` ist derselbe Zugriff nur bei passender aktiver Organisation zulässig. Prüfe auch persönliches Eigentum ohne aktive Organisation, fehlendes Schreibrecht und den Zugriff auf eine fremde Instanz.
 - Tenant-Daten erfordern positive und negative Isolationstests, Rechteentzug und relevante Kontextwechsel. Persistente Änderungen erfordern echte disposable Datenbanktests für Readback, konkurrierende Revisionen und Transaktionsfehler. Ein Auditfehler muss im tatsächlichen Host-Speicherpfad die betreffende Änderung zurückrollen.
 - Fehler müssen unterscheidbar und betrieblich nachvollziehbar sein; keine Geheimnisse, Zugangsdaten oder unnötige PII in Artefakten, Logs oder URLs. Audit, Logging und Error-Handling verwenden die bestehenden öffentlichen Host-Verträge.
 - Migration, Deaktivierung, Reaktivierung und Rücknahme erhalten einen konkreten Datenhaltungsvertrag; Moduldeaktivierung darf keine stillschweigende Datenlöschung auslösen.
@@ -1045,7 +1060,7 @@ Der bestehende Navigationsvertrag erlaubt für diesen Verbraucher `section: head
 
 ## Messstellen im lokalen Pilotbetrieb
 
-Die Migration `0131_measurement_stations.sql` ergänzt die Schnittstelle und die Gerätezuordnungen. Bei der Integration mit anderen Entwicklungszweigen die Migrationsnummern abgleichen. Im Pilot ist ein Messnetz pro Instanz für eine aktive Organisation vorgesehen. Für den Geräteabgleich muss der ThingsBoard-Mandant ausschließlich die Geräte enthalten, die diese Organisation einsehen darf.
+Die Migration `0131_measurement_stations.sql` ergänzt die Schnittstelle und die Gerätezuordnungen. Bei der Integration mit anderen Entwicklungszweigen die Migrationsnummern abgleichen. Im Pilot ist pro Instanz ein Messnetz einer Organisation zugeordnet. Diese Zuordnung beschreibt die Zuständigkeit für das Messnetz. Für bestehende Messstellen gelten die [Geltungsbereiche für Inhaltsrechte](#geltungsbereiche-für-inhaltsrechte). Der ThingsBoard-Mandant darf beim Geräteabgleich ausschließlich die für dieses Messnetz freigegebenen Geräte liefern.
 
 1. Das optionale Paket `measurement-stations` der Instanz zuweisen. Für die Inhalte sind die Inhaltsrechte des Hosts und die entsprechenden Paketaktionen erforderlich. Die Geräteauswahl benötigt zusätzlich `measurement-stations.assign` sowie Lese- und Änderungsrechte für die Sammlung. Die Einrichtung nutzt `measurement-stations.configure`, der Karteneinstieg `measurement-stations.map`.
 2. Im Host `SVA_THINGSBOARD_ORIGIN` auf die zugelassene HTTPS-Adresse ohne abschließenden Schrägstrich setzen. Nur in der Entwicklung sind zusätzlich `http://127.0.0.1:18080` für direkten Lesezugriff und `http://127.0.0.1:18081` für die lokale Kopie zulässig. Unter Schnittstellen ThingsBoard mit einem auf Lesezugriff begrenzten API-Schlüssel einrichten. Eine Änderung der Adresse braucht einen neuen Schlüssel.

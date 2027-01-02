@@ -1,6 +1,6 @@
 import React from 'react';
 import { z } from 'zod';
-import { requestMainserverJson, usePluginTranslation } from '@sva/plugin-sdk';
+import { MainserverApiError, requestMainserverJson, usePluginTranslation } from '@sva/plugin-sdk';
 import {
   Input,
   StudioDetailCard,
@@ -31,17 +31,22 @@ export async function api(path: string, body?: unknown, signal?: AbortSignal) {
   return response.data;
 }
 function useLoad<T>(path: string | undefined, schema: z.ZodType<T>) {
-  const [state, set] = React.useState<{ data?: T; failed?: boolean }>({});
+  const [state, set] = React.useState<{ data?: T; failed?: boolean; denied?: boolean }>({});
   React.useEffect(() => {
     const controller = new AbortController();
+    set({});
     if (path)
       void api(path, undefined, controller.signal)
         .then((result) => schema.parse(result))
         .then((data) => {
           if (!controller.signal.aborted) set({ data });
         })
-        .catch(() => {
-          if (!controller.signal.aborted) set({ failed: true });
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted)
+            set({
+              failed: true,
+              denied: error instanceof MainserverApiError && ['forbidden', 'http_403'].includes(error.code),
+            });
         });
     return () => controller.abort();
   }, [path, schema]);

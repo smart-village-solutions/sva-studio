@@ -14,8 +14,15 @@ vi.mock('./request-context.js', () => ({
   resolveContentAuthorizationPermissions: resolveContentAuthorizationPermissionsMock,
 }));
 
+vi.mock('../plugin-tenant-lifecycle/access.js', () => ({
+  isConfiguredPluginTenantEffectivelyActive: async (instance: string, plugin: string) =>
+    instance === 'instance-1' && plugin === 'measurement-stations',
+}));
+
 const { authorizeUpdateContentActions, resolveUpdateContentActions } =
   await import('./mutation-authorization.js');
+
+const actual = await vi.importActual<typeof import('./request-context.js')>('./request-context.js');
 
 const content = (
   status: IamContentListItem['status'] = 'draft',
@@ -77,8 +84,6 @@ describe('content mutation authorization', () => {
   ] as const)(
     'checks current organization %s against source %s / %s for transfer',
     async (activeOrganizationId, ownerOrganizationId, ownerUserId, allowed) => {
-      const actual =
-        await vi.importActual<typeof import('./request-context.js')>('./request-context.js');
       const response = await actual.authorizeContentAction(
         { ...actor, actorAccountId: 'actor-1', activeOrganizationId },
         'content.transferOwnership',
@@ -112,8 +117,6 @@ describe('content mutation authorization', () => {
   ] as const)(
     'enforces %s publish grants for owner %s',
     async (accessScope, ownerOrganizationId, status) => {
-      const actual =
-        await vi.importActual<typeof import('./request-context.js')>('./request-context.js');
       authorizeContentActionMock.mockImplementation(actual.authorizeContentAction);
       resolveContentAuthorizationPermissionsMock.mockResolvedValue({
         permissions: [
@@ -135,6 +138,51 @@ describe('content mutation authorization', () => {
     }
   );
 
+  it.each([
+    [undefined, 'all', undefined, 200],
+    ['other', 'all', undefined, 200],
+    ['owner', 'organization', 'owner', 200],
+    ['other', 'organization', 'other', 403],
+    [undefined, 'organization', undefined, 403],
+    [undefined, 'own', undefined, 403],
+    [undefined, undefined, 'owner', 403],
+    ['other', undefined, 'other', 403],
+    ['owner', undefined, 'owner', 200],
+  ] as const)(
+    'authorizes station updates with session %s, scope %s and grant organization %s',
+    async (activeOrganizationId, accessScope, organizationId, status) => {
+      authorizeContentActionMock.mockImplementation(actual.authorizeContentAction);
+      resolveContentAuthorizationPermissionsMock.mockResolvedValue({
+        permissions: [
+          { action: 'content.updateMetadata', resourceType: 'content', accessScope: 'all' },
+          { action: 'content.updatePayload', resourceType: 'content', accessScope: 'all' },
+          {
+            action: 'measurement-stations.read',
+            resourceType: 'measurement-stations',
+            accessScope: 'all',
+          },
+          {
+            action: 'measurement-stations.update',
+            resourceType: 'measurement-stations',
+            accessScope,
+            organizationId,
+          },
+        ],
+      });
+      const response = await authorizeUpdateContentActions(
+        { ...actor, actorAccountId: 'actor-1', activeOrganizationId },
+        'content-1',
+        {
+          ...content('draft', 'owner'),
+          contentType: 'measurement-stations.station',
+          ownerOrganizationId: 'owner',
+        },
+        { title: 'Updated', payload: {} }
+      );
+      expect(response?.status ?? 200).toBe(status);
+    }
+  );
+
   it('rejects a status-only patch without a transition before any write', async () => {
     await expect(
       authorizeUpdateContentActions(actor, 'content-1', content(), { status: 'draft' })
@@ -147,8 +195,6 @@ describe('content mutation authorization', () => {
     ['draft', 'in_review', 'content.changeStatus'],
     ['draft', 'published', 'content.publish'],
   ] as const)('requires source Read for %s to %s', async (before, status, action) => {
-    const actual =
-      await vi.importActual<typeof import('./request-context.js')>('./request-context.js');
     authorizeContentActionMock.mockImplementation(actual.authorizeContentAction);
     resolveContentAuthorizationPermissionsMock.mockResolvedValue({
       permissions: [{ action, resourceType: 'content', accessScope: 'all' }],

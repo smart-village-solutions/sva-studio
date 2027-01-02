@@ -21,7 +21,7 @@ import {
 import { authorizePluginPlatformHandler } from './platform-authorization.js';
 import { clearAuthorizedPluginRequest } from './authorized-request.js';
 import { dispatchPluginServiceHandler } from './service-execution.js';
-import { authorizeTenantHandler } from './tenant-authorization.js';
+import { authorizeTenantHandler, type CollectionAccess } from './tenant-authorization.js';
 import {
   assertPluginServerHandlerCoverage,
   isDomainHandler,
@@ -158,12 +158,7 @@ export const createPluginServerHandlerDispatcher = (input: {
           }
         );
       }
-      return new Response(null, {
-        status: 405,
-        headers: {
-          Allow: allow,
-        },
-      });
+      return new Response(null, { status: 405, headers: { Allow: allow } });
     }
     const { descriptor, pathParams } = selected;
     const handler = input.handlers[descriptor.id];
@@ -188,6 +183,7 @@ export const createPluginServerHandlerDispatcher = (input: {
         if (csrfError) return csrfError;
       }
 
+      let collectionAccess: CollectionAccess | null = null;
       const requirement = descriptor.accessRequirement;
       if (requirement.kind === 'platform') {
         const accessError = authorizePluginPlatformHandler({
@@ -199,7 +195,7 @@ export const createPluginServerHandlerDispatcher = (input: {
         });
         if (accessError) return accessError;
       } else if (requirement.kind === 'tenant') {
-        const accessError = await authorizeTenantHandler({
+        const authorization = await authorizeTenantHandler({
           context,
           descriptor,
           readTenantAccess,
@@ -208,7 +204,8 @@ export const createPluginServerHandlerDispatcher = (input: {
           request,
           translate,
         });
-        if (accessError) return accessError;
+        if (authorization instanceof Response) return authorization;
+        collectionAccess = authorization;
       } else if (requirement.kind === 'authenticated' && descriptor.method === 'GET') {
         const instanceId = context.user.instanceId;
         if (
@@ -223,6 +220,7 @@ export const createPluginServerHandlerDispatcher = (input: {
 
       try {
         return await handler({
+          ...collectionAccess,
           request,
           sessionId: context.sessionId,
           ...(descriptor.ownerPluginId === 'ssf' && requirement.kind === 'tenant'

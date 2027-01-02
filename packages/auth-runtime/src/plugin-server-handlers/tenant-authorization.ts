@@ -17,7 +17,13 @@ const createError = (
   messageKey: PluginServerHandlerMessageKey
 ) => createApiError(status, code, translate(request, messageKey), getWorkspaceContext().requestId);
 
-const isCollectionCapablePermission = (permission: EffectivePermission): boolean =>
+const isCollectionCapablePermission = (
+  permission: EffectivePermission,
+  organizationId?: string
+): boolean =>
+  (permission.organizationId === undefined
+    ? permission.accessScope !== 'organization'
+    : Boolean(organizationId) && permission.organizationId === organizationId) &&
   permission.accessScope !== 'own' &&
   permission.resourceId === undefined &&
   permission.geoScope === undefined &&
@@ -58,6 +64,23 @@ export const evaluateTenantPluginAccess = ({
     },
   });
 
+export type CollectionAccess = Readonly<{ collectionScope: 'all' | 'organization' }>;
+
+const resolveCollectionAccess = (access: TenantAccessEvaluation): CollectionAccess | null => {
+  const allows = (organizationId?: string) =>
+    evaluateTenantPluginAccess({
+      ...access,
+      permissions: access.permissions.filter((permission) =>
+        isCollectionCapablePermission(permission, organizationId)
+      ),
+    }).status === 'allowed';
+
+  if (allows()) return { collectionScope: 'all' };
+  return access.organizationId && allows(access.organizationId)
+    ? { collectionScope: 'organization' }
+    : null;
+};
+
 export type TenantAuthorizationInput = {
   readonly context: AuthenticatedRequestContext;
   readonly descriptor: Parameters<typeof isDomainHandler>[0];
@@ -73,7 +96,7 @@ export type TenantAuthorizationInput = {
 
 export const authorizeTenantHandler = async (
   input: TenantAuthorizationInput
-): Promise<Response | null> => {
+): Promise<Response | CollectionAccess | null> => {
   const requirement = input.descriptor.accessRequirement;
   if (requirement.kind !== 'tenant') {
     return createError(
@@ -94,9 +117,6 @@ export const authorizeTenantHandler = async (
   if (!tenantAccess.allowed) {
     return createError(input.request, input.translate, 403, 'forbidden', 'pluginUnavailable');
   }
-  if (requirement.resourceContext === 'collection' && !input.context.activeOrganizationId) {
-    return createError(input.request, input.translate, 403, 'forbidden', 'invalidInstanceContext');
-  }
   const resolved = await input.resolvePermissions({
     instanceId,
     keycloakSubject: input.context.user.id,
@@ -111,10 +131,19 @@ export const authorizeTenantHandler = async (
       'permissionCheckUnavailable'
     );
   }
-  const effectivePermissions =
-    requirement.resourceContext === 'collection'
-      ? resolved.permissions.filter(isCollectionCapablePermission)
-      : resolved.permissions;
+  const access = {
+    requirement,
+    instanceId,
+    organizationId: input.context.activeOrganizationId,
+    pluginId: input.descriptor.ownerPluginId,
+    permissions: resolved.permissions,
+  };
+  if (requirement.resourceContext === 'collection') {
+    return (
+      resolveCollectionAccess(access) ??
+      createError(input.request, input.translate, 403, 'forbidden', 'permissionDenied')
+    );
+  }
   const resourceCapability = input.resolveResourceCapability
     ? await input.resolveResourceCapability({
         request: input.request,
@@ -126,14 +155,7 @@ export const authorizeTenantHandler = async (
         actorAccountId: input.context.user.id,
       })
     : undefined;
-  const decision = evaluateTenantPluginAccess({
-    requirement,
-    ...(resourceCapability ? { resourceCapability } : {}),
-    instanceId,
-    organizationId: input.context.activeOrganizationId,
-    pluginId: input.descriptor.ownerPluginId,
-    permissions: effectivePermissions,
-  });
+  const decision = evaluateTenantPluginAccess({ ...access, resourceCapability });
   return decision.status === 'allowed'
     ? null
     : createError(input.request, input.translate, 403, 'forbidden', 'permissionDenied');

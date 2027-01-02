@@ -238,15 +238,11 @@ export const createContentStateValidationResponse = (
 export function stationRevision(
   actor: ResolvedContentActor['actor'],
   request: Request,
-  currentContent: { contentType: string; organizationId?: string | null },
+  currentContent: { contentType: string },
   data: object
 ) {
   if (currentContent.contentType !== 'measurement-stations.station') return {};
-  if (
-    !actor.activeOrganizationId ||
-    currentContent.organizationId !== actor.activeOrganizationId ||
-    Object.keys(data).some((key) => key !== 'title' && key !== 'payload')
-  )
+  if (Object.keys(data).some((key) => key !== 'title' && key !== 'payload'))
     return createApiError(409, 'conflict', 'station_context_changed', actor.requestId);
   const revision = request.headers.get('if-match');
   if (!revision)

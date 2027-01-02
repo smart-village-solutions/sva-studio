@@ -1,0 +1,10 @@
+{
+  "prNumber": 2677,
+  "body": "Mit mandantenweiten Rechten können Sie bestehende Messstellen auch im persönlichen Kontext bearbeiten und den Kartenstand prüfen.",
+  "plugins": {
+    "measurement-stations": {
+      "version": "0.1.2",
+      "body": "Bei fehlender Leseberechtigung zeigt die Veröffentlichung einen eigenen Hinweis. Für bestehende Messnetze ist mit mandantenweiten Rechten kein Organisationswechsel erforderlich."
+    }
+  }
+}

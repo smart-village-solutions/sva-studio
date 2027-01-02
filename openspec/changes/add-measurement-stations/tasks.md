@@ -50,3 +50,9 @@
 - [ ] Redaktionelle Felder, Medienauswahl und Standortkarte mit Tastatureingabe und Abbruch im vorhandenen Editor integrieren.
 - [ ] Berechtigte Veröffentlichung über bestehende Brücke, Konfliktprüfung, öffentliche Feldauswahl, sichere Anzeige und Rücklesen testen.
 - [ ] Vier fiktive Standorte unterschiedlich ausstatten und interne Karte, Wasserkarte sowie Rücknahme einer Standortänderung in Teststadt prüfen.
+
+## Korrektur der Bestandsberechtigungen
+
+- [x] Gemeinsame Zugriffsprüfung, bestehende Messstellen, Geräte und Kartenstatus einschließlich Fehleranzeige korrigieren.
+- [x] Berechtigungen und Negativfälle aus dem Design prüfen. Die erstmalige Anlage und bestehende Bindungen unverändert lassen.
+- [x] Plugin-Leitfaden, Entwicklungsregeln und arc42 Bausteine, Laufzeit und Querschnitt aktualisieren.

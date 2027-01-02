@@ -49,6 +49,7 @@ vi.mock('./plugin-catalog.server.js', () => ({
     registry: {
       studioContentTypes: [
         { contentType: 'news.article', detailPath: '/admin/news/$id' },
+        { contentType: 'poi.point-of-interest', detailPath: '/admin/poi/$id' },
         { contentType: 'faq.faq', detailPath: '/admin/faq/$id' },
         { contentType: 'generic-items.generic-item', detailPath: '/admin/generic-items/$id' },
         { contentType: 'projects.project', detailPath: '/admin/projects/$id' },
@@ -192,6 +193,33 @@ describe('search uses existing resource reads', () => {
     const request = state.dispatch.mock.calls[0]?.[0] as Request;
     expect(new URL(request.url).pathname).toBe('/api/v1/mainserver/news/42');
     expect(request.headers.get('X-SVA-Acting-Principal-Type')).toBe('organization');
+  });
+  it('rechecks a stale POI hit against the current detail after an ownership transfer', async () => {
+    const candidate = { model: 'PointOfInterest', id: '42', providerId: 'old' } as const;
+    const lookup = () => resolveSearchCandidate(
+      { ...context, request: context.request.clone() },
+      query,
+      candidate
+    );
+    const detail = (id: string, visible = true) =>
+      Response.json({ data: { id: '42', name: 'Rathaus', visible, dataProvider: { id } } });
+    state.dispatch
+      .mockResolvedValueOnce(detail('old'))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(detail('new'))
+      .mockResolvedValueOnce(detail('new', false));
+
+    await expect(lookup()).resolves.toMatchObject({
+      kind: 'allowed',
+      document: { title: 'Rathaus', href: '/admin/poi/42', providerId: 'old' },
+    });
+    await expect(lookup()).resolves.toEqual({ kind: 'denied' });
+    await expect(lookup()).resolves.toMatchObject({
+      kind: 'allowed',
+      document: { href: '/admin/poi/42', providerId: 'new' },
+    });
+    await expect(lookup()).resolves.toEqual({ kind: 'unresolved' });
+    expect(state.dispatch).toHaveBeenCalledTimes(4);
   });
   it('counts actual 403 decisions but treats not-found and technical failures as unresolved', async () => {
     for (const status of [403, 404, 503]) {

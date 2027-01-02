@@ -6,6 +6,7 @@ import { poiDeleteActionTranslationsDe } from './plugin.translations.de.delete-a
 const poiEditorTranslations = {
   createTitle: 'Ort anlegen',
   createDescription: 'Erstellen Sie einen neuen Ort.',
+  readTitle: 'Ort ansehen',
   editTitle: 'Ort bearbeiten',
   editDescription: 'Aktualisieren oder löschen Sie den Ort.',
 };

@@ -1849,6 +1849,23 @@ describe('appRouteBindings', () => {
     }
   );
 
+  it('shows the signed-in actor instead of a different projected POI owner', async () => {
+    routeState.params = { id: 'poi-1' };
+    routeState.authUser = { id: 'user-1', displayName: 'Redaktion' };
+    routeState.getContent.mockResolvedValue({
+      data: { credentialSource: 'user', sourceDataProviderName: 'Fremder Inhaber' },
+    });
+    const { MainserverResourcePrincipalBoundary } =
+      await import('./mainserver-resource-principal-boundary');
+    render(
+      <MainserverResourcePrincipalBoundary contentType="poi.point-of-interest">
+        {(control) => control.kind === 'fixed' && <span>{control.label}</span>}
+      </MainserverResourcePrincipalBoundary>
+    );
+    expect(await screen.findByText('Redaktion')).toBeTruthy();
+    expect(screen.queryByText('Fremder Inhaber')).toBeNull();
+  });
+
   it('retains the mounted detail editor but disables it while its principal context is rechecked', async () => {
     routeState.params = { id: 'content-1' };
     routeState.authUser = { id: 'user-1', instanceId: 'de-musterhausen' };

@@ -1,4 +1,7 @@
-import { StudioEditorLeaveGuardProvider } from '@sva/studio-ui-react';
+import {
+  ContentOwnershipSlotsProvider,
+  StudioEditorLeaveGuardProvider,
+} from '@sva/studio-ui-react';
 import React from 'react';
 import {
   act,
@@ -285,6 +288,7 @@ describe('PoiDetailPage', () => {
         'poi.create.createInactive': 'Inaktiv anlegen',
         'poi.detail.createTitle': 'Ort anlegen',
         'poi.detail.editTitle': 'Ort bearbeiten',
+        'poi.detail.readTitle': 'Ort ansehen',
         'poi.actions.save': 'Speichern',
         'poi.actions.delete': 'Löschen',
         'poi.messages.mediaReferenceLoadError': 'Medienreferenzen konnten nicht geladen werden.',
@@ -793,6 +797,43 @@ describe('PoiDetailPage', () => {
     expect(hasUnsavedChanges()).toBe(true);
   });
 
+  it.each([false, true])(
+    'honors scoped POI update access (%s) independently of transfer',
+    async (canUpdate) => {
+      publishSessionAccessSnapshot({
+        isResolved: true,
+        permissionActions: ['poi.read', 'poi.update', 'content.transferOwnership'],
+        unscopedPermissionActions: ['poi.read', 'content.transferOwnership'],
+        assignedModules: ['poi'],
+        roles: [],
+      });
+      vi.mocked(getPoiDetail).mockResolvedValueOnce({
+        data: {
+          id: 'poi-1',
+          name: 'Rathaus',
+          contentType: 'poi.point-of-interest',
+          status: 'draft',
+          visible: false,
+          createdAt: '2027-01-01T10:00:00Z',
+          updatedAt: '2027-01-01T10:00:00Z',
+        },
+        access: { 'poi.update': canUpdate, 'content.publish': canUpdate },
+        deviations: [],
+      });
+      render(
+        <ContentOwnershipSlotsProvider value={{ panel: <button type="button">Übertragen</button> }}>
+          <PoiDetailPage mode="edit" contentId="poi-1" />
+        </ContentOwnershipSlotsProvider>
+      );
+
+      const name = await screen.findByDisplayValue('Rathaus');
+      await waitFor(() => expect(name.matches(':disabled')).toBe(!canUpdate));
+      expect(screen.getByLabelText('Aktiv').matches(':disabled')).toBe(!canUpdate);
+      expect(screen.getByRole('button', { name: 'Übertragen' }).matches(':disabled')).toBe(false);
+      expect(screen.queryAllByRole('button', { name: 'Speichern' }).length > 0).toBe(canUpdate);
+    }
+  );
+
   it('keeps read-only poi editors from saving or deleting', async () => {
     publishSessionAccessSnapshot({
       isResolved: true,
@@ -804,10 +845,15 @@ describe('PoiDetailPage', () => {
 
     const { container } = render(<PoiDetailPage mode="edit" contentId="poi-read-only" />);
 
-    await screen.findByDisplayValue('Nur lesen');
+    const name = await screen.findByDisplayValue('Nur lesen');
+    expect(name.matches(':disabled')).toBe(true);
+    expect(screen.getByLabelText('Aktiv').matches(':disabled')).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Ort ansehen' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Speichern|anlegen/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Löschen' })).toBeNull();
 
+    switchSection('content');
+    expect(document.getElementById('poi-mobile-description')?.matches(':disabled')).toBe(true);
     const form = container.querySelector('form');
     if (!form) throw new Error('poi_form_missing');
     fireEvent.submit(form);

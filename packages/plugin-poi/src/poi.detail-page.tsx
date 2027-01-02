@@ -59,9 +59,6 @@ export function PoiDetailPage({
   const navigate = useNavigate();
   const location = useLocation();
   const formId = React.useId();
-  const methods = useForm<PoiDetailFormValues>({
-    defaultValues: createDefaultPoiDetailFormValues(),
-  });
   const saveFeedback = useStudioSaveFeedback();
   const [mediaSavePhaseKey, setMediaSavePhaseKey] = React.useState<string | null>(null);
   const initialSaveFeedbackShownRef = React.useRef(false);
@@ -70,6 +67,20 @@ export function PoiDetailPage({
   const [deviations, setDeviations] = React.useState<readonly { fieldGroup: string }[]>([]);
   const [loadedItem, setLoadedItem] = React.useState<PoiContentItem | null>(null);
   const [resourceAccess, setResourceAccess] = React.useState<Readonly<Record<string, boolean>>>({});
+  const sessionAccess = React.useSyncExternalStore(
+    subscribeSessionAccessSnapshot,
+    readSessionAccessSnapshot,
+    readSessionAccessSnapshot
+  );
+  const accessCapabilities = React.useMemo(
+    () => resolveStandardContentAccessCapabilities('poi', sessionAccess, resourceAccess),
+    [resourceAccess, sessionAccess]
+  );
+  const canEdit = accessCapabilities.canUpdate && loadedItem !== null;
+  const methods = useForm<PoiDetailFormValues>({
+    disabled: mode === 'edit' && !canEdit,
+    defaultValues: createDefaultPoiDetailFormValues(),
+  });
   const [actingPrincipalType, setActingPrincipalType] = React.useState<MainserverPrincipalType>(
     principalControl?.value ?? 'user'
   );
@@ -100,21 +111,11 @@ export function PoiDetailPage({
       state: (previous) => removeStudioSaveFeedback(previous),
     });
   }, [contentId, loading, location.state, navigate, saveFeedback, methods, pt]);
-  const sessionAccess = React.useSyncExternalStore(
-    subscribeSessionAccessSnapshot,
-    readSessionAccessSnapshot,
-    readSessionAccessSnapshot
-  );
-  const accessCapabilities = React.useMemo(
-    () => resolveStandardContentAccessCapabilities('poi', sessionAccess, resourceAccess),
-    [resourceAccess, sessionAccess]
-  );
   const nextVisible = methods.watch('basis.active');
   const canSave =
     mode === 'create'
       ? accessCapabilities.canCreate
-      : accessCapabilities.canUpdate &&
-        loadedItem !== null &&
+      : canEdit &&
         hasContentLifecycleAccess(
           resolveContentVisibilityAction(loadedItem.visible ?? true, nextVisible),
           resourceAccess
@@ -131,7 +132,6 @@ export function PoiDetailPage({
   const canUploadMedia = mediaCapabilities.canUpload;
   const canUpdateMedia = mediaCapabilities.canEditAssetMetadata;
   const [activeTab, setActiveTab] = React.useState<PoiDetailTabId>('basis');
-  const handleTabChange = setActiveTab;
   const [categoryOptions, setCategoryOptions] = React.useState<readonly PoiCategoryOption[]>([]);
   const [categoryOptionsLoading, setCategoryOptionsLoading] = React.useState(true);
   const [categoryOptionsError, setCategoryOptionsError] = React.useState<string | null>(null);
@@ -251,7 +251,7 @@ export function PoiDetailPage({
     media,
     deviationFieldLabels,
     tabs,
-    handleTabChange,
+    handleTabChange: setActiveTab,
     submit,
     remove,
   };

@@ -113,8 +113,16 @@ export function PoiDetailPageView({ view }: Readonly<{ view: PoiDetailPageViewMo
     <FormProvider {...methods}>
       <StudioDetailPageTemplate
         stickyActions={mode === 'create'}
-        title={mode === 'create' ? pt('detail.createTitle') : pt('detail.editTitle')}
-        description={mode === 'edit' ? pt('detail.editDescription') : undefined}
+        title={
+          mode === 'create'
+            ? pt('detail.createTitle')
+            : methods.formState.disabled
+              ? pt('detail.readTitle')
+              : pt('detail.editTitle')
+        }
+        description={
+          mode === 'edit' && !methods.formState.disabled ? pt('detail.editDescription') : undefined
+        }
         primaryAction={
           canSave ? (
             <div className="flex flex-col items-end gap-1">

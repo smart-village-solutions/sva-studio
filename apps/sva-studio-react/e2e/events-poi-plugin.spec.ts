@@ -12,6 +12,7 @@ import {
   gotoShellRoot,
   mockSharedShellRequests,
   navigateClientSide,
+  permissionPayload,
   selectExistingCategory,
   type EventRecord,
   type PoiRecord,
@@ -220,6 +221,44 @@ test.describe('events and POI plugins', () => {
       .click();
     await expectContentOverviewReady(page);
   });
+
+  for (const scope of ['organization', 'all']) {
+    test(`keeps a transferred POI read-only with ${scope} session access`, async ({ page }) => {
+      await page.route('**/iam/me/permissions?**', (route) =>
+        route.fulfill({
+          json: {
+            ...permissionPayload,
+            permissions: permissionPayload.permissions.map((grant) =>
+              grant.action === 'poi.update' || grant.action === 'poi.delete'
+                ? { ...grant, accessScope: scope }
+                : grant
+            ),
+          },
+        })
+      );
+      await page.route('**/api/v1/mainserver/poi/42*', (route) =>
+        route.fulfill({
+          headers: { 'X-SVA-Context-Binding': 'v1.loaded-context' },
+          json: {
+            data: {
+              id: '42',
+              name: 'Rathaus',
+              visible: false,
+              dataProvider: { id: 'recipient', name: 'Redaktion B' },
+            },
+            meta: { access: { 'poi.read': true, 'poi.update': false, 'poi.delete': false } },
+          },
+        })
+      );
+      await gotoHomeAsAuthenticatedUser(page);
+      await navigateClientSide(page, '/admin/poi/42');
+      await expect(page.locator('#poi-name')).toHaveValue('Rathaus');
+      await expect(page.getByRole('heading', { name: 'Ort ansehen' })).toBeVisible();
+      await expect(page.locator('#poi-name')).toBeDisabled();
+      await expect(page.locator('#poi-active')).toBeDisabled();
+      await expect(page.getByRole('button', { name: /Speichern|Löschen/ })).toHaveCount(0);
+    });
+  }
 
   test('supports event CRUD including delete', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

@@ -56,7 +56,8 @@ export const resolveStandardContentAccessCapabilities = (
     snapshot.isResolved && hasAssignedModule && actions.has(`${pluginId}.${action}`);
   const allowsMutation = (action: 'update' | 'delete'): boolean => {
     const actionId = `${pluginId}.${action}`;
-    return allows(action) && (unscopedActions.has(actionId) || resourceAccess[actionId] === true);
+    const decision = resourceAccess[actionId];
+    return allows(action) && (decision === undefined ? unscopedActions.has(actionId) : decision === true);
   };
   return {
     isResolved: snapshot.isResolved,

@@ -135,6 +135,12 @@ Für den zweiten Durchgang bekommt Mika den Link zum **Studio-Editor** von DEV-4
 
 Bei jedem erfolgreichen Transfer müssen Datensatz-ID und fachliche Inhalte erhalten bleiben. Inhaberanzeige, Liste und Detailzugriff bei Quelle und Ziel erneut prüfen. Bei Abbruch oder Ablehnung muss der ursprüngliche Inhaber bestehen bleiben. Normales Speichern darf keinen Transfer auslösen.
 
+### Lesemodus nach dem Inhaberwechsel eines Ortes
+
+Beim Wechsel von A zu B02 den Ort vorab auch mit B06 öffnen. Nach dem Wechsel die offene Ansicht mit einem neuen Listenaufruf und dem Direktlink vergleichen. B06 darf den Ort weiterhin lesen. Nach erneutem Abruf müssen „Ort ansehen“, gesperrte Felder für Name und Sichtbarkeit sowie die fehlende Speicheraktion zusammenpassen. „Handeln als“ bezeichnet den verwendeten Zugang. Der neue Inhaber steht separat im Inhaberbereich. B02 muss den Ort weiterhin bearbeiten können.
+
+Für den Suchvergleich einen bereits indexierten, sichtbaren Testort verwenden. Ein verborgener Entwurf eignet sich nur für Liste und Detail. Nach einem fehlgeschlagenen Abgleich Laufreferenz und Zeitpunkt festhalten. Beim nächsten erfolgreichen Abgleich darf der Ort für B03 weder über eine alte Seite noch über einen früheren Suchtreffer wieder zugänglich werden. B06 muss ihn genau einmal sehen.
+
 ### Konflikte beim Inhaberwechsel
 
 Bei `identity_conflict` den Transfer anhalten. Nach dem Neuladen prüfen Quelle und Ziel den Zugriff und den angezeigten Inhaber. Bei einer Sammelaktion jeden Eintrag einzeln bewerten. Eine Ablehnung belegt für sich allein keine Dublette.

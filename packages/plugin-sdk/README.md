@@ -30,6 +30,8 @@ Zusätzlich exportiert das Package den Subpath `@sva/plugin-sdk/admin-resources`
 
 Typische Nutzung ist die Definition eines Plugin-Moduls über klar abgegrenzte Beiträge wie Routen, Navigation, Actions, Permissions, Content-Typen und Admin-Ressourcen. Für Standardfälle im Content-Umfeld kann `createStandardContentPluginContribution(...)` mehrere dieser Beiträge in einem Schritt erzeugen.
 
+Für Bearbeiten und Löschen prüft `resolveStandardContentAccessCapabilities` zuerst das zugewiesene Modul und die Aktion der aktuellen Sitzung. Liegt für diese Aktion eine Entscheidung aus dem Detailabruf vor, gilt sie für den Datensatz. Ein ausdrückliches `false` sperrt die Aktion auch bei einem globalen Sitzungsrecht. Fehlt die Einzelentscheidung, genügt nur ein globales Recht. Der Server prüft die Berechtigung vor dem Schreiben erneut.
+
 Für die Host-Integration werden Plugin-Beiträge anschließend über `createBuildTimeRegistry(...)` in registrierbare Maps und Listen überführt. Das ist die zentrale Stelle, an der das Package Konsistenzprüfungen zwischen Plugins und ergänzenden Admin-Ressourcen ausführt, zum Beispiel auf bekannte Content-Typen.
 
 Das Package ist als ESM-Library gebaut und deklariert Laufzeitabhängigkeiten auf `@sva/core` und `@sva/media`. Für serverseitige Nutzung bleiben die Runtime-Imports im Package explizit auf `.js` ausgerichtet.

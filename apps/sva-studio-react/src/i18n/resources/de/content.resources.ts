@@ -189,7 +189,7 @@ export const contentDEResources = {
     verificationRequired:
       'Die DataProvider-Zuordnung wird beim bestätigten Transfer sicher geprüft.',
     transferUnavailable: 'Die Übertragung ist für diesen Inhaltstyp noch nicht verfügbar.',
-    transferForbidden: 'Du kannst diesen Inhalt bearbeiten, aber nicht übertragen.',
+    transferForbidden: 'Du darfst diesen Inhalt nicht übertragen.',
     transferAction: 'Inhalt übertragen',
     dialogTitle: 'Inhalt übertragen',
     dialogDescription:

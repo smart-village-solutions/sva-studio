@@ -67,6 +67,23 @@ describe('standard content plugin helpers', () => {
     });
   });
 
+  it('honors explicit detail denials even when the session still grants global mutations', () => {
+    const actions = ['poi.read', 'poi.update', 'poi.delete'];
+    const snapshot = {
+      isResolved: true,
+      assignedModules: ['poi'],
+      permissionActions: actions,
+      unscopedPermissionActions: actions,
+      roles: [],
+    };
+    expect(
+      resolveStandardContentAccessCapabilities('poi', snapshot, { 'poi.update': false })
+    ).toMatchObject({ canUpdate: false, canDelete: true });
+    expect(
+      resolveStandardContentAccessCapabilities('poi', snapshot, { 'poi.delete': false })
+    ).toMatchObject({ canUpdate: true, canDelete: false });
+  });
+
   it('uses server-authoritative resource access for scoped detail mutations', () => {
     expect(
       resolveStandardContentAccessCapabilities(

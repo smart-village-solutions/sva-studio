@@ -4,6 +4,7 @@ import {
   usePluginTranslation,
 } from '@sva/plugin-sdk';
 import * as React from 'react';
+import { useFormContext } from 'react-hook-form';
 import { StudioLocationMap } from '@sva/studio-ui-react';
 
 import { loadPoiLocationMapRuntime, type PoiMapLibreModule } from './poi.location-map.runtime.js';
@@ -50,16 +51,19 @@ export function PoiLocationMap({
     readMapStylePreferenceKey,
     readMapStylePreferenceKey
   );
+  const readOnly = useFormContext()?.formState.disabled;
   return (
-    <StudioLocationMap
-      runtime={runtime}
-      styleUrl={styleUrl}
-      preferenceKey={preferenceKey}
-      mapT={usePluginTranslation('shared')}
-      latitude={latitude}
-      longitude={longitude}
-      onCoordinatesChange={onCoordinatesChange}
-      onError={onError}
-    />
+    <div inert={readOnly}>
+      <StudioLocationMap
+        runtime={runtime}
+        styleUrl={styleUrl}
+        preferenceKey={preferenceKey}
+        mapT={usePluginTranslation('shared')}
+        latitude={latitude}
+        longitude={longitude}
+        onCoordinatesChange={onCoordinatesChange}
+        onError={onError}
+      />
+    </div>
   );
 }
